@@ -383,4 +383,250 @@
         <h1 class="brand-title">🥬 炒股韭菜王 · 中美双市场与公司分析看板</h1>
         <p id="meta-info" class="brand-sub">正在加载 data.json ...</p>
       </div>
-      <div class="toolbar
+      <div class="toolbar-right">
+        <label class="signal-toggle" for="only-buy-signal">
+          <input type="checkbox" id="only-buy-signal" onchange="applyFilters()" />
+          <span>仅看买入信号</span>
+        </label>
+        <div class="filter-group" role="tablist" aria-label="市场切换">
+          <button type="button" id="btn-all" class="filter-btn active" onclick="setMarketFilter('all')">全部市场</button>
+          <button type="button" id="btn-cn" class="filter-btn" onclick="setMarketFilter('cn')">🇨🇳 大A</button>
+          <button type="button" id="btn-us" class="filter-btn" onclick="setMarketFilter('us')">🇺🇸 美股</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="indices-strip" class="index-strip" style="display: none;"></div>
+
+    <section id="section-cn" class="market-section">
+      <div class="market-header">
+        <h2 class="market-title cn">🇨🇳 大A 监控与公司分析</h2>
+        <span id="count-cn" class="market-count">0 项</span>
+      </div>
+      <div id="groups-cn"></div>
+    </section>
+
+    <section id="section-us" class="market-section">
+      <div class="market-header">
+        <h2 class="market-title us">🇺🇸 美股监控与公司分析</h2>
+        <span id="count-us" class="market-count">0 项</span>
+      </div>
+      <div id="groups-us"></div>
+    </section>
+  </div>
+
+  <script>
+    const CN_GROUP_ORDER = ['半导体与算力硬件', '玻纤新材料', '跨境 ETF'];
+    const US_GROUP_ORDER = ['科技与云巨头', '核心与科技 ETF', '杠杆 ETF', '必选消费'];
+
+    let rawData = null;
+    let currentMarket = 'all';
+
+    function classifyCN(item) {
+      if (item.group) return item.group;
+      if (item.category === 'qdii') return '跨境 ETF';
+      if (item.code === '600176') return '玻纤新材料';
+      return '半导体与算力硬件';
+    }
+
+    function classifyUS(item) {
+      if (item.group) return item.group;
+      if (item.category === 'leveraged_etf') return '杠杆 ETF';
+      if (item.category === 'etf') return '核心与科技 ETF';
+      if (['WMT', 'KO'].includes((item.code || '').toUpperCase())) return '必选消费';
+      return '科技与云巨头';
+    }
+
+    function isBuySignal(item) {
+      return String(item.status || '').includes('买');
+    }
+
+    function formatChange(chg, isCN) {
+      if (chg === null || chg === undefined || chg === '' || Number.isNaN(Number(chg))) {
+        return { text: '--', cls: 'flat' };
+      }
+      const num = Number(chg);
+      const sign = num > 0 ? '+' : '';
+      let cls = 'flat';
+      if (num > 0) cls = isCN ? 'up-cn' : 'up-us';
+      else if (num < 0) cls = isCN ? 'down-cn' : 'down-us';
+      return { text: `${sign}${num.toFixed(2)}%`, cls };
+    }
+
+    function formatPrice(val) {
+      if (val === null || val === undefined || val === '' || Number.isNaN(Number(val))) {
+        return '--';
+      }
+      return Number(val).toString();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderIndices(indices) {
+      const strip = document.getElementById('indices-strip');
+      const allIdx = [
+        ...(indices?.cn || []).map(x => ({ ...x, isCN: true })),
+        ...(indices?.us || []).map(x => ({ ...x, isCN: false }))
+      ];
+
+      if (!allIdx.length) {
+        strip.style.display = 'none';
+        return;
+      }
+
+      strip.style.display = 'grid';
+      strip.innerHTML = allIdx.map(idx => {
+        const chg = formatChange(idx.change, idx.isCN);
+        const devText = (idx.deviation !== null && idx.deviation !== undefined)
+          ? `MA120偏离 ${Number(idx.deviation) > 0 ? '+' : ''}${Number(idx.deviation).toFixed(2)}%`
+          : '';
+        return `
+          <div class="index-chip">
+            <div>
+              <div class="index-name">${escapeHtml(idx.name)}</div>
+              ${devText ? `<div class="index-dev">${escapeHtml(devText)}</div>` : ''}
+            </div>
+            <div class="price-box">
+              <div class="price-val" style="font-size:14px;">${escapeHtml(formatPrice(idx.price))}</div>
+              <div class="change-val ${chg.cls}">${escapeHtml(chg.text)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderStockCard(item, isCN) {
+      const chg = formatChange(item.change, isCN);
+      const statusText = item.status || '正常';
+      const isBuy = isBuySignal(item);
+      const hasThresholds = [item.buy1, item.ma120, item.sell].some(v => v !== null && v !== undefined);
+
+      return `
+        <article class="stock-card ${isBuy ? 'signal-card' : ''}">
+          <div>
+            <div class="card-top">
+              <div>
+                <div class="stock-name">
+                  ${escapeHtml(item.name)}<span class="stock-code">${escapeHtml(item.code)}</span>
+                </div>
+                <span class="stock-sector">${escapeHtml(item.sector || item.category || '标的监控')}</span>
+              </div>
+              <div class="price-box">
+                <div class="price-val">${escapeHtml(formatPrice(item.price))}</div>
+                <div class="change-val ${chg.cls}">${escapeHtml(chg.text)}</div>
+              </div>
+            </div>
+
+            <div class="info-stack">
+              <div class="analysis-box">
+                <span class="box-tag">📊 基本面：</span>${escapeHtml(item.analysis || '暂无公司基本面分析，可在 data.json 的 analysis 字段中补充。')}
+              </div>
+              ${item.strategy ? `
+                <div class="strategy-box">
+                  <span class="box-tag">🎯 买入策略：</span>${escapeHtml(item.strategy)}
+                </div>
+              ` : ''}
+            </div>
+
+            ${hasThresholds ? `
+              <div class="metrics-row">
+                <div class="metric-cell">买点1: ${escapeHtml(item.buy1 ?? '--')}</div>
+                <div class="metric-cell">MA120: ${escapeHtml(item.ma120 ?? '--')}</div>
+                <div class="metric-cell">卖点: ${escapeHtml(item.sell ?? '--')}</div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="card-footer">
+            <span class="status-badge ${isBuy ? 'buy' : ''}">${escapeHtml(statusText)}</span>
+            ${item.url ? `<a class="ext-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">查看行情 ↗</a>` : '<span>--</span>'}
+          </div>
+        </article>
+      `;
+    }
+
+    function renderMarketGroups(containerId, items, classifier, preferredOrder, isCN, onlyBuy) {
+      const container = document.getElementById(containerId);
+      const filtered = (Array.isArray(items) ? items : []).filter(it => !onlyBuy || isBuySignal(it));
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="empty-tip">${onlyBuy ? '当前市场暂无触发买入信号的标的。' : '当前市场暂无标的数据。'}</div>`;
+        return filtered.length;
+      }
+
+      const grouped = {};
+      for (const item of filtered) {
+        const g = classifier(item);
+        if (!grouped[g]) grouped[g] = [];
+        grouped[g].push(item);
+      }
+
+      const orderedKeys = [
+        ...preferredOrder.filter(k => grouped[k] && grouped[k].length),
+        ...Object.keys(grouped).filter(k => !preferredOrder.includes(k))
+      ];
+
+      container.innerHTML = orderedKeys.map(groupName => `
+        <div class="group-block">
+          <h3 class="group-title">${escapeHtml(groupName)}（${grouped[groupName].length}）</h3>
+          <div class="cards-grid">
+            ${grouped[groupName].map(it => renderStockCard(it, isCN)).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      return filtered.length;
+    }
+
+    function applyFilters() {
+      if (!rawData) return;
+      const onlyBuy = Boolean(document.getElementById('only-buy-signal')?.checked);
+
+      const showCN = currentMarket === 'all' || currentMarket === 'cn';
+      const showUS = currentMarket === 'all' || currentMarket === 'us';
+      document.getElementById('section-cn').style.display = showCN ? '' : 'none';
+      document.getElementById('section-us').style.display = showUS ? '' : 'none';
+
+      for (const m of ['all', 'cn', 'us']) {
+        const btn = document.getElementById('btn-' + m);
+        if (btn) btn.classList.toggle('active', m === currentMarket);
+      }
+
+      const cnCount = renderMarketGroups('groups-cn', rawData.cn, classifyCN, CN_GROUP_ORDER, true, onlyBuy);
+      const usCount = renderMarketGroups('groups-us', rawData.us, classifyUS, US_GROUP_ORDER, false, onlyBuy);
+      document.getElementById('count-cn').textContent = `${cnCount} 项`;
+      document.getElementById('count-us').textContent = `${usCount} 项`;
+    }
+
+    function setMarketFilter(mode) {
+      currentMarket = mode;
+      applyFilters();
+    }
+
+    fetch('./data.json', { cache: 'no-store' })
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        rawData = data;
+        const dateStr = data.date || '--';
+        const updatedStr = data.updated_at || '--';
+        document.getElementById('meta-info').textContent = `数据日期：${dateStr} ｜ 更新时间：${updatedStr}`;
+        renderIndices(data.indices);
+        applyFilters();
+      })
+      .catch(err => {
+        document.getElementById('meta-info').textContent = `数据加载失败：${err.message}`;
+        document.getElementById('groups-cn').innerHTML = '<div class="empty-tip">无法读取 ./data.json，请检查文件是否存在或格式是否合法。</div>';
+        document.getElementById('groups-us').innerHTML = '';
+      });
+  </script>
+</body>
+</html>
