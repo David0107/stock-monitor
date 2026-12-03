@@ -1,3 +1,4 @@
+import glob
 import json
 import math
 import os
@@ -401,15 +402,30 @@ def build_logo_url(domain):
 
 
 def load_existing_data():
-    """读取已有 data.json，用于保留自定义备注以及接口失败时的历史兜底"""
-    if not os.path.exists("data.json"):
-        return {}
-    try:
-        with open("data.json", "r", encoding="utf-8") as f:
-            return json.load(f)
-    except Exception as e:
-        print(f"[警告] 读取历史 data.json 失败: {e}")
-        return {}
+    """读取已有 data.json；若 cn 为空，自动从 history/ 中找最近一份非空大A数据"""
+    data = {}
+    if os.path.exists("data.json"):
+        try:
+            with open("data.json", "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception as e:
+            print(f"[警告] 读取历史 data.json 失败: {e}")
+
+    if not data.get("cn"):
+        hist_files = sorted(glob.glob("history/20*.json"), reverse=True)
+        for hf in hist_files:
+            try:
+                with open(hf, "r", encoding="utf-8") as f:
+                    hdata = json.load(f)
+                if hdata.get("cn"):
+                    print(f"[恢复] 从 {hf} 恢复了 {len(hdata['cn'])} 条大A历史备份")
+                    data["cn"] = hdata["cn"]
+                    if not data.get("indices", {}).get("cn") and hdata.get("indices", {}).get("cn"):
+                        data.setdefault("indices", {})["cn"] = hdata["indices"]["cn"]
+                    break
+            except Exception:
+                continue
+    return data
 
 
 def extract_notes_and_backup(old_data):
@@ -437,7 +453,6 @@ def normalize_div_yield(raw_div, is_etf=False):
         val = float(raw_div)
         if val <= 0:
             return 0.0, "--", False
-        # yfinance 有时返回小数(0.0187)有时返回百分比(1.87)或异常大数
         pct = round(val * 100, 2) if val < 0.15 else round(val, 2)
         max_reasonable = 12.0 if is_etf else 15.0
         if pct <= 0 or pct > max_reasonable:
@@ -539,7 +554,12 @@ def calc_swing_signals(price, ma20, market="CN", category="semi", digits=2):
     }
 
 
-def fetch_cn_hist(code, is_etf=False, retries=3):
+def _format_sina_symbol(code):
+    return f"sh{code}" if code.startswith(("6", "5")) else f"sz{code}"
+
+
+def fetch_cn_hist(code, is_etf=False, retries=2):
+    """多源抓取 A股/ETF 日线：优先东方财富，失败自动切换新浪财经"""
     for i in range(retries):
         try:
             if is_etf:
@@ -551,8 +571,25 @@ def fetch_cn_hist(code, is_etf=False, retries=3):
                 if len(df) >= 20:
                     return df
         except Exception as e:
-            print(f"[A股重试 {i+1}/{retries}] {code}: {e}")
-            time.sleep(2)
+            print(f"[东财重试 {i+1}/{retries}] {code}: {e}")
+            time.sleep(1.5)
+
+    sina_code = _format_sina_symbol(code)
+    try:
+        if is_etf:
+            df = ak.fund_etf_hist_sina(symbol=sina_code)
+        else:
+            df = ak.stock_zh_a_daily(symbol=sina_code, adjust="qfq")
+        if df is not None and len(df) >= 20:
+            df = df.rename(columns={"close": "收盘"})
+            df = df.dropna(subset=["收盘"])
+            if len(df) >= 20:
+                df["涨跌幅"] = df["收盘"].pct_change() * 100
+                print(f"[新浪兜底成功] {code}")
+                return df
+    except Exception as e:
+        print(f"[新浪接口失败] {code}: {e}")
+
     return None
 
 
@@ -640,7 +677,6 @@ def fetch_us(notes, backup_us):
             if hist is None or hist.empty:
                 raise ValueError("历史行情为空")
 
-            # 过滤掉收盘价为 NaN 的行，防止 SNDK 等标的出现 NaN
             close_series = hist["Close"].dropna()
             if close_series.empty:
                 raise ValueError("有效收盘价为空")
@@ -708,13 +744,21 @@ def fetch_us(notes, backup_us):
 def fetch_indices(old_indices):
     idx_data = {"cn": [], "us": []}
     for code, name in MARKET_INDICES["cn"]:
-        try:
-            df = ak.stock_zh_index_daily_em(symbol=f"sh{code}")
-            if df is None:
+        df = None
+        for fn in (
+            lambda: ak.stock_zh_index_daily_em(symbol=f"sh{code}"),
+            lambda: ak.stock_zh_index_daily(symbol=f"sh{code}"),
+        ):
+            try:
+                tmp = fn()
+                if tmp is not None and len(tmp) >= 20:
+                    df = tmp.dropna(subset=["close"])
+                    if len(df) >= 20:
+                        break
+            except Exception:
                 continue
-            df = df.dropna(subset=["close"])
-            if len(df) < 20:
-                continue
+
+        if df is not None and len(df) >= 20:
             df = df.tail(125)
             price = round(float(df["close"].iloc[-1]), 2)
             prev = float(df["close"].iloc[-2])
@@ -722,12 +766,11 @@ def fetch_indices(old_indices):
             ma120 = round(float(df["close"].tail(min(len(df), 120)).mean()), 2)
             dev = round((price - ma120) / ma120 * 100, 2)
             idx_data["cn"].append({"name": name, "price": price, "change": chg, "deviation": dev})
-        except Exception as e:
-            print(f"[A股指数] {code} {name} 获取失败: {e}")
+        else:
+            print(f"[A股指数] {code} {name} 双源均获取失败")
 
-    # 如果 A 股指数拉取全失败，保留历史指数数据
     if not idx_data["cn"] and old_indices.get("cn"):
-        print("[A股指数] 拉取为空，保留历史指数数据")
+        print("[A股指数] 保留历史指数数据")
         idx_data["cn"] = old_indices["cn"]
 
     for code, name in MARKET_INDICES["us"]:
@@ -758,7 +801,6 @@ if __name__ == "__main__":
     notes, backup = extract_notes_and_backup(old_data)
 
     cn_list = fetch_cn(notes, backup["cn"])
-    # 如果整个 A 股接口被限流返回空，自动沿用旧数据防止页面清空
     if not cn_list and old_data.get("cn"):
         print("[警告] A股列表拉取为空，保留上一次有效数据")
         cn_list = old_data["cn"]
@@ -782,7 +824,6 @@ if __name__ == "__main__":
     )
 
     os.makedirs("history", exist_ok=True)
-    # 开启 allow_nan=False，确保绝对不会写出非法 NaN
     with open("data.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2, allow_nan=False)
 
