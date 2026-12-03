@@ -85,7 +85,7 @@
         <div class="px-5 py-3.5 bg-emerald-50/80 border-b border-emerald-100 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-bold">买</span>
-            <h2 class="text-sm sm:text-base font-bold text-emerald-950">今日值得买入 / 关注低吸</h2>
+            <h2 class="text-sm sm:text-base font-bold text-emerald-950">今日值得买入 / 负偏离低吸观察</h2>
           </div>
           <span id="buy-count-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">0 只</span>
         </div>
@@ -99,7 +99,7 @@
         <div class="px-5 py-3.5 bg-rose-50/80 border-b border-rose-100 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-rose-600 text-white text-xs font-bold">卖</span>
-            <h2 class="text-sm sm:text-base font-bold text-rose-950">今日建议卖出 / 止盈警戒</h2>
+            <h2 class="text-sm sm:text-base font-bold text-rose-950">今日建议卖出 / 冲高止盈观察</h2>
           </div>
           <span id="sell-count-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">0 只</span>
         </div>
@@ -396,7 +396,7 @@
       }
     }
 
-    // 渲染顶部：当天值得买入和卖出的汇总卡片
+    // 渲染顶部：当天值得买入和卖出的汇总卡片（支持极端信号 + 临近观察双层展示）
     function renderDailySignals() {
       const buyContainer = document.getElementById("today-buy-list");
       const sellContainer = document.getElementById("today-sell-list");
@@ -408,15 +408,22 @@
         ...(rawData.us || []).map(item => ({ ...item, _market: "US" }))
       ];
 
-      const buyList = allStocks.filter(item =>
-        ["极值补仓", "买入信号", "即将到位"].includes(item.status) ||
-        (item.buy1 > 0 && item.price <= item.buy1 * 1.03)
-      );
+      // 1. 买入筛选：触发买入状态，或现价已跌破 MA120（负偏离）进入低吸观察区
+      const buyList = allStocks
+        .filter(item =>
+          ["极值补仓", "买入信号", "即将到位"].includes(item.status) ||
+          (item.buy1 > 0 && item.price <= item.buy1 * 1.15) ||
+          Number(item.deviation) < 0
+        )
+        .sort((a, b) => Number(a.deviation) - Number(b.deviation)); // 偏离度越负（越便宜）排越前
 
-      const sellList = allStocks.filter(item =>
-        item.status === "卖出信号" ||
-        (item.sell > 0 && item.price >= item.sell * 0.98)
-      );
+      // 2. 卖出筛选：触发卖出信号，或现价距离卖点不足 8%（偏离度高企）
+      const sellList = allStocks
+        .filter(item =>
+          item.status === "卖出信号" ||
+          (item.sell > 0 && item.price >= item.sell * 0.92)
+        )
+        .sort((a, b) => (b.price / b.sell) - (a.price / a.sell)); // 越接近卖点排越前
 
       buyBadge.textContent = `${buyList.length} 只`;
       sellBadge.textContent = `${sellList.length} 只`;
@@ -424,13 +431,18 @@
       if (!buyList.length) {
         buyContainer.innerHTML = `
           <div class="py-6 text-center text-xs sm:text-sm text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
-            今日暂无触发买点区间的标的，继续耐心等待回踩机会
+            今日暂无跌破均线或触发买点的标的，继续耐心等待回踩机会
           </div>
         `;
       } else {
         buyContainer.innerHTML = buyList.map(item => {
           const cur = item._market === "US" ? "$" : "¥";
           const marketTag = item._market === "US" ? "美股" : "大A";
+          const isTriggered = ["极值补仓", "买入信号", "即将到位"].includes(item.status);
+          const badgeHtml = isTriggered
+            ? getStatusBadge(item.status)
+            : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100/80 text-emerald-800">负偏离低吸观察 (${Number(item.deviation).toFixed(1)}%)</span>`;
+
           return `
             <div class="p-3 rounded-xl bg-emerald-50/40 hover:bg-emerald-50 border border-emerald-100 transition flex items-start justify-between gap-3">
               <div class="flex items-start gap-2.5 min-w-0">
@@ -447,7 +459,7 @@
               <div class="text-right flex-shrink-0">
                 <div class="font-mono font-bold text-sm text-slate-900">${cur}${item.price}</div>
                 <div class="text-[11px] font-mono text-emerald-700 mt-0.5">买点1: ${cur}${item.buy1}</div>
-                <div class="mt-1">${getStatusBadge(item.status)}</div>
+                <div class="mt-1">${badgeHtml}</div>
               </div>
             </div>
           `;
@@ -457,13 +469,18 @@
       if (!sellList.length) {
         sellContainer.innerHTML = `
           <div class="py-6 text-center text-xs sm:text-sm text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
-            今日暂无触发卖点警戒的标的，持仓可按计划继续观察
+            今日暂无接近或触发卖点警戒的标的，持仓可按计划继续观察
           </div>
         `;
       } else {
         sellContainer.innerHTML = sellList.map(item => {
           const cur = item._market === "US" ? "$" : "¥";
           const marketTag = item._market === "US" ? "美股" : "大A";
+          const isTriggered = item.status === "卖出信号" || item.price >= item.sell;
+          const badgeHtml = isTriggered
+            ? getStatusBadge("卖出信号")
+            : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800">临近卖点 (距卖点 ${((item.sell - item.price) / item.price * 100).toFixed(1)}%)</span>`;
+
           return `
             <div class="p-3 rounded-xl bg-rose-50/40 hover:bg-rose-50 border border-rose-100 transition flex items-start justify-between gap-3">
               <div class="flex items-start gap-2.5 min-w-0">
@@ -480,7 +497,7 @@
               <div class="text-right flex-shrink-0">
                 <div class="font-mono font-bold text-sm text-slate-900">${cur}${item.price}</div>
                 <div class="text-[11px] font-mono text-rose-700 mt-0.5">卖点: ${cur}${item.sell}</div>
-                <div class="mt-1">${getStatusBadge(item.status === "正常" ? "卖出信号" : item.status)}</div>
+                <div class="mt-1">${badgeHtml}</div>
               </div>
             </div>
           `;
