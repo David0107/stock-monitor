@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import time
 from datetime import datetime
@@ -201,7 +202,7 @@ US_STOCKS = [
     (
         "TSLA",
         "特斯拉",
-        "semi",
+        "mag7",
         "科技与云巨头",
         "电动车、储能与自动驾驶",
         "tesla.com",
@@ -212,7 +213,7 @@ US_STOCKS = [
     (
         "ORCL",
         "甲骨文",
-        "mag7",
+        "tech",
         "科技与云巨头",
         "企业级云与数据库",
         "oracle.com",
@@ -344,7 +345,7 @@ US_STOCKS = [
     (
         "WMT",
         "沃尔玛",
-        "mag7",
+        "consumer",
         "必选消费",
         "必选消费与零售",
         "walmart.com",
@@ -355,7 +356,7 @@ US_STOCKS = [
     (
         "KO",
         "可口可乐",
-        "mag7",
+        "consumer",
         "必选消费",
         "必选消费与饮料",
         "coca-cola.com",
@@ -371,44 +372,75 @@ MARKET_INDICES = {
 }
 
 
+def is_valid_num(val):
+    """检查数字是否有效（非 None 且非 NaN / Inf）"""
+    if val is None:
+        return False
+    try:
+        f = float(val)
+        return not (math.isnan(f) or math.isinf(f))
+    except Exception:
+        return False
+
+
+def sanitize_for_json(obj):
+    """递归清理字典/列表中的 NaN / Inf 为 None（输出为标准 JSON null）"""
+    if isinstance(obj, float):
+        return None if (math.isnan(obj) or math.isinf(obj)) else obj
+    if isinstance(obj, dict):
+        return {k: sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [sanitize_for_json(v) for v in obj]
+    return obj
+
+
 def build_logo_url(domain):
     if not domain:
         return ""
     return f"https://api.iowen.cn/favicon/{domain}.png"
 
 
-def load_existing_notes():
-    """读取已有 data.json 中的分组/赛道/Logo/分析，防止更新行情时覆盖"""
-    notes = {}
+def load_existing_data():
+    """读取已有 data.json，用于保留自定义备注以及接口失败时的历史兜底"""
     if not os.path.exists("data.json"):
-        return notes
+        return {}
     try:
         with open("data.json", "r", encoding="utf-8") as f:
-            old = json.load(f)
-        for market in ("cn", "us"):
-            for item in old.get(market, []):
-                code = item.get("code")
-                if code:
-                    notes[code] = {
-                        "group": item.get("group"),
-                        "sector": item.get("sector"),
-                        "logo": item.get("logo"),
-                        "analysis": item.get("analysis"),
-                    }
-    except Exception:
-        pass
-    return notes
+            return json.load(f)
+    except Exception as e:
+        print(f"[警告] 读取历史 data.json 失败: {e}")
+        return {}
 
 
-def normalize_div_yield(raw_div):
-    if raw_div is None:
+def extract_notes_and_backup(old_data):
+    """提取手动修改的备注字段以及各标的的历史备份"""
+    notes = {}
+    backup = {"cn": {}, "us": {}}
+    for market in ("cn", "us"):
+        for item in old_data.get(market, []):
+            code = item.get("code")
+            if code:
+                notes[code] = {
+                    "group": item.get("group"),
+                    "sector": item.get("sector"),
+                    "logo": item.get("logo"),
+                    "analysis": item.get("analysis"),
+                }
+                backup[market][code] = item
+    return notes, backup
+
+
+def normalize_div_yield(raw_div, is_etf=False):
+    if not is_valid_num(raw_div):
         return 0.0, "--", False
     try:
         val = float(raw_div)
         if val <= 0:
             return 0.0, "--", False
-        pct = round(val * 100, 2) if val < 1 else round(val, 2)
-        if pct > 25:
+        # yfinance 有时返回小数(0.0187)有时返回百分比(1.87)或异常大数
+        pct = round(val * 100, 2) if val < 0.15 else round(val, 2)
+        max_reasonable = 12.0 if is_etf else 15.0
+        if pct <= 0 or pct > max_reasonable:
             return 0.0, "--", False
         return pct, f"{pct}%", pct >= 3.5
     except Exception:
@@ -434,6 +466,7 @@ def calc_long_term_signals(price, ma120, market="CN", category="semi", digits=2)
     buy1 = round(ma120 * b1_ratio, digits)
     buy2 = round(ma120 * b2_ratio, digits)
     sell = round(ma120 * s_ratio, digits)
+
     span = sell - buy2
     pos_pct = round(max(0.0, min(100.0, (price - buy2) / span * 100)), 1) if span > 0 else 50.0
 
@@ -447,6 +480,7 @@ def calc_long_term_signals(price, ma120, market="CN", category="semi", digits=2)
         status = "卖出信号"
     else:
         status = "正常"
+
     return {
         "ma_label": "MA120",
         "ma_val": ma120,
@@ -478,6 +512,7 @@ def calc_swing_signals(price, ma20, market="CN", category="semi", digits=2):
     buy1 = round(ma20 * b1_ratio, digits)
     buy2 = round(ma20 * b2_ratio, digits)
     sell = round(ma20 * s_ratio, digits)
+
     span = sell - buy2
     pos_pct = round(max(0.0, min(100.0, (price - buy2) / span * 100)), 1) if span > 0 else 50.0
 
@@ -491,6 +526,7 @@ def calc_swing_signals(price, ma20, market="CN", category="semi", digits=2):
         status = "卖出信号"
     else:
         status = "正常"
+
     return {
         "ma_label": "MA20",
         "ma_val": ma20,
@@ -510,35 +546,48 @@ def fetch_cn_hist(code, is_etf=False, retries=3):
                 df = ak.fund_etf_hist_em(symbol=code, period="daily", adjust="qfq")
             else:
                 df = ak.stock_zh_a_hist(symbol=code, period="daily", adjust="qfq")
-            if df is not None and len(df) >= 120:
-                return df
+            if df is not None and len(df) >= 20:
+                df = df.dropna(subset=["收盘"])
+                if len(df) >= 20:
+                    return df
         except Exception as e:
             print(f"[A股重试 {i+1}/{retries}] {code}: {e}")
             time.sleep(2)
     return None
 
 
-def fetch_cn(notes):
+def fetch_cn(notes, backup_cn):
     results = []
     for code, name, cat, default_group, default_sector, domain, default_analysis, long_strat, swing_strat in A_SHARES:
         is_etf = code.startswith(("51", "15", "56", "58"))
         digits = 3 if is_etf else 2
         df = fetch_cn_hist(code, is_etf=is_etf)
         if df is None or len(df) < 2:
+            if code in backup_cn:
+                print(f"[A股] {code} 拉取失败，沿用历史数据")
+                results.append(backup_cn[code])
             continue
+
         df = df.tail(130)
         latest = df.iloc[-1]
-        price = round(float(latest["收盘"]), digits)
-        change = round(float(latest["涨跌幅"]), 2)
-        ma120 = round(float(df["收盘"].tail(120).mean()), digits)
-        ma20 = round(float(df["收盘"].tail(20).mean()), digits)
+        raw_price = latest["收盘"]
+        if not is_valid_num(raw_price):
+            if code in backup_cn:
+                results.append(backup_cn[code])
+            continue
+
+        price = round(float(raw_price), digits)
+        raw_chg = latest.get("涨跌幅", 0.0)
+        change = round(float(raw_chg), 2) if is_valid_num(raw_chg) else 0.0
+        ma120 = round(float(df["收盘"].tail(min(len(df), 120)).mean()), digits)
+        ma20 = round(float(df["收盘"].tail(min(len(df), 20)).mean()), digits)
 
         div_val, div_str, high_div = 0.0, "--", False
         if not is_etf:
             try:
                 ind = ak.stock_a_indicator_lg(symbol=code)
                 if ind is not None and not ind.empty and "dv_ttm" in ind.columns:
-                    div_val, div_str, high_div = normalize_div_yield(ind.iloc[-1]["dv_ttm"])
+                    div_val, div_str, high_div = normalize_div_yield(ind.iloc[-1]["dv_ttm"], is_etf=False)
             except Exception:
                 pass
 
@@ -563,7 +612,6 @@ def fetch_cn(notes):
                 "high_div": high_div,
                 "ma120": ma120,
                 "ma20": ma20,
-                # 兼容默认平铺字段（默认指向中长线）
                 "deviation": lt["deviation"],
                 "buy1": lt["buy1"],
                 "buy2": lt["buy2"],
@@ -571,7 +619,6 @@ def fetch_cn(notes):
                 "status": lt["status"],
                 "pos_pct": lt["pos_pct"],
                 "strategy": long_strat,
-                # 双策略完整独立配置
                 "strategies": {
                     "long_term": lt,
                     "swing": sw,
@@ -583,24 +630,35 @@ def fetch_cn(notes):
     return results
 
 
-def fetch_us(notes):
+def fetch_us(notes, backup_us):
     results = []
     for code, name, cat, default_group, default_sector, domain, default_analysis, long_strat, swing_strat in US_STOCKS:
+        is_etf = cat in ("etf", "leveraged_etf")
         try:
             ticker = yf.Ticker(code)
             hist = ticker.history(period="8mo")
             if hist is None or hist.empty:
-                continue
-            price = round(float(hist["Close"].iloc[-1]), 2)
-            prev_close = float(hist["Close"].iloc[-2]) if len(hist) >= 2 else price
-            change = round((price - prev_close) / prev_close * 100, 2) if prev_close else 0.0
-            ma120 = round(float(hist["Close"].tail(min(len(hist), 120)).mean()), 2)
-            ma20 = round(float(hist["Close"].tail(min(len(hist), 20)).mean()), 2)
+                raise ValueError("历史行情为空")
+
+            # 过滤掉收盘价为 NaN 的行，防止 SNDK 等标的出现 NaN
+            close_series = hist["Close"].dropna()
+            if close_series.empty:
+                raise ValueError("有效收盘价为空")
+
+            raw_price = close_series.iloc[-1]
+            if not is_valid_num(raw_price):
+                raise ValueError(f"最新收盘价非法: {raw_price}")
+
+            price = round(float(raw_price), 2)
+            prev_close = float(close_series.iloc[-2]) if len(close_series) >= 2 else price
+            change = round((price - prev_close) / prev_close * 100, 2) if (prev_close and is_valid_num(prev_close)) else 0.0
+            ma120 = round(float(close_series.tail(min(len(close_series), 120)).mean()), 2)
+            ma20 = round(float(close_series.tail(min(len(close_series), 20)).mean()), 2)
 
             div_val, div_str, high_div = 0.0, "--", False
             try:
                 info = ticker.info or {}
-                div_val, div_str, high_div = normalize_div_yield(info.get("dividendYield"))
+                div_val, div_str, high_div = normalize_div_yield(info.get("dividendYield"), is_etf=is_etf)
             except Exception:
                 pass
 
@@ -640,64 +698,104 @@ def fetch_us(notes):
                 }
             )
         except Exception as e:
-            print(f"[美股] {code} 获取失败: {e}")
+            print(f"[美股] {code} 获取异常 ({e})")
+            if code in backup_us:
+                print(f"[美股] {code} 沿用历史数据兜底")
+                results.append(backup_us[code])
     return results
 
 
-def fetch_indices():
+def fetch_indices(old_indices):
     idx_data = {"cn": [], "us": []}
     for code, name in MARKET_INDICES["cn"]:
         try:
             df = ak.stock_zh_index_daily_em(symbol=f"sh{code}")
-            if df is None or len(df) < 120:
+            if df is None:
+                continue
+            df = df.dropna(subset=["close"])
+            if len(df) < 20:
                 continue
             df = df.tail(125)
             price = round(float(df["close"].iloc[-1]), 2)
             prev = float(df["close"].iloc[-2])
             chg = round((price - prev) / prev * 100, 2) if prev else 0.0
-            ma120 = round(float(df["close"].tail(120).mean()), 2)
+            ma120 = round(float(df["close"].tail(min(len(df), 120)).mean()), 2)
             dev = round((price - ma120) / ma120 * 100, 2)
             idx_data["cn"].append({"name": name, "price": price, "change": chg, "deviation": dev})
         except Exception as e:
             print(f"[A股指数] {code} {name} 获取失败: {e}")
 
+    # 如果 A 股指数拉取全失败，保留历史指数数据
+    if not idx_data["cn"] and old_indices.get("cn"):
+        print("[A股指数] 拉取为空，保留历史指数数据")
+        idx_data["cn"] = old_indices["cn"]
+
     for code, name in MARKET_INDICES["us"]:
         try:
             hist = yf.Ticker(code).history(period="8mo")
-            if hist is None or len(hist) < 120:
+            if hist is None:
                 continue
-            price = round(float(hist["Close"].iloc[-1]), 2)
-            prev = float(hist["Close"].iloc[-2])
+            close_series = hist["Close"].dropna()
+            if len(close_series) < 20:
+                continue
+            price = round(float(close_series.iloc[-1]), 2)
+            prev = float(close_series.iloc[-2])
             chg = round((price - prev) / prev * 100, 2) if prev else 0.0
-            ma120 = round(float(hist["Close"].tail(120).mean()), 2)
+            ma120 = round(float(close_series.tail(min(len(close_series), 120)).mean()), 2)
             dev = round((price - ma120) / ma120 * 100, 2)
             idx_data["us"].append({"name": name, "price": price, "change": chg, "deviation": dev})
         except Exception as e:
             print(f"[美股指数] {code} {name} 获取失败: {e}")
+
+    if not idx_data["us"] and old_indices.get("us"):
+        idx_data["us"] = old_indices["us"]
+
     return idx_data
 
 
 if __name__ == "__main__":
-    notes = load_existing_notes()
+    old_data = load_existing_data()
+    notes, backup = extract_notes_and_backup(old_data)
+
+    cn_list = fetch_cn(notes, backup["cn"])
+    # 如果整个 A 股接口被限流返回空，自动沿用旧数据防止页面清空
+    if not cn_list and old_data.get("cn"):
+        print("[警告] A股列表拉取为空，保留上一次有效数据")
+        cn_list = old_data["cn"]
+
+    us_list = fetch_us(notes, backup["us"])
+    if not us_list and old_data.get("us"):
+        print("[警告] 美股列表拉取为空，保留上一次有效数据")
+        us_list = old_data["us"]
+
     today = datetime.now().strftime("%Y-%m-%d")
-    output = {
-        "date": today,
-        "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "update_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "indices": fetch_indices(),
-        "cn": fetch_cn(notes),
-        "us": fetch_us(notes),
-    }
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    output = sanitize_for_json(
+        {
+            "date": today,
+            "updated_at": now_str,
+            "update_time": now_str,
+            "indices": fetch_indices(old_data.get("indices", {})),
+            "cn": cn_list,
+            "us": us_list,
+        }
+    )
 
     os.makedirs("history", exist_ok=True)
+    # 开启 allow_nan=False，确保绝对不会写出非法 NaN
     with open("data.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
+        json.dump(output, f, ensure_ascii=False, indent=2, allow_nan=False)
+
     with open(f"history/{today}.json", "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
+        json.dump(output, f, ensure_ascii=False, indent=2, allow_nan=False)
 
     MAX_HISTORY_DAYS = 30
     dates = sorted(
-        [fn.replace(".json", "") for fn in os.listdir("history") if fn.endswith(".json") and fn != "dates.json"],
+        [
+            fn.replace(".json", "")
+            for fn in os.listdir("history")
+            if fn.endswith(".json") and fn != "dates.json"
+        ],
         reverse=True,
     )
     for old_date in dates[MAX_HISTORY_DAYS:]:
@@ -706,6 +804,6 @@ if __name__ == "__main__":
             os.remove(old_path)
     dates = dates[:MAX_HISTORY_DAYS]
     with open("history/dates.json", "w", encoding="utf-8") as f:
-        json.dump(dates, f, ensure_ascii=False)
+        json.dump(dates, f, ensure_ascii=False, allow_nan=False)
 
     print(f"✅ 双策略监控数据更新完成: {today}（大A {len(output['cn'])} 只，美股 {len(output['us'])} 只）")
