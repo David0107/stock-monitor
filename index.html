@@ -3,424 +3,253 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>炒股韭菜王 · 中美双市场与公司分析看板</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>股票监控看板 · 大A & 美股</title>
   <style>
-    :root {
-      --bg-main: #090d16;
-      --bg-card: #111827;
-      --bg-card-hover: #172033;
-      --border-subtle: #1f2937;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent-blue: #3b82f6;
-      --up-cn: #f87171;
-      --down-cn: #34d399;
-      --up-us: #34d399;
-      --down-us: #fb7185;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 0;
-      background-color: var(--bg-main);
-      color: var(--text-main);
+      background: #f5f6f8;
+      color: #1f2937;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      line-height: 1.5;
     }
-
-    .page-wrap {
-      max-width: 1200px;
+    .container {
+      max-width: 1280px;
       margin: 0 auto;
-      padding: 24px 16px 56px;
+      padding: 20px 16px 48px;
     }
-
-    .top-bar {
+    .header {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding-bottom: 18px;
-      border-bottom: 1px solid var(--border-subtle);
-      margin-bottom: 24px;
-    }
-
-    .brand-title {
-      margin: 0;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-sub {
-      margin: 4px 0 0;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .toolbar-right {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .filter-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .filter-btn {
-      appearance: none;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-card);
-      color: var(--text-main);
-      padding: 8px 14px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .filter-btn:hover {
-      background: var(--bg-card-hover);
-      border-color: #334155;
-    }
-
-    .filter-btn.active {
-      background: var(--accent-blue);
-      border-color: var(--accent-blue);
-      color: #ffffff;
-    }
-
-    .signal-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-card);
-      color: #cbd5e1;
-      font-size: 13px;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .signal-toggle input {
-      accent-color: #10b981;
-      cursor: pointer;
-    }
-
-    .index-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-      margin-bottom: 28px;
-    }
-
-    .index-chip {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .index-name {
-      font-size: 13px;
-      font-weight: 600;
-      color: #e2e8f0;
-    }
-
-    .index-dev {
-      font-size: 11px;
-      color: var(--text-muted);
-      margin-top: 2px;
-    }
-
-    .market-section {
-      margin-bottom: 36px;
-    }
-
-    .market-header {
-      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
+      background: #ffffff;
+      padding: 14px 18px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
     }
-
-    .market-title {
+    .header h1 {
       margin: 0;
       font-size: 18px;
       font-weight: 700;
+      color: #111827;
     }
-
-    .market-title.cn {
-      color: #fca5a5;
-    }
-
-    .market-title.us {
-      color: #6ee7b7;
-    }
-
-    .market-count {
+    .meta {
       font-size: 12px;
-      color: var(--text-muted);
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-
-    .group-block {
-      margin-bottom: 22px;
-    }
-
-    .group-title {
-      margin: 0 0 12px;
-      padding-left: 10px;
-      border-left: 3px solid var(--accent-blue);
-      font-size: 14px;
-      font-weight: 600;
-      color: #cbd5e1;
-    }
-
-    .cards-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 14px;
-    }
-
-    .stock-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-radius: 14px;
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-    }
-
-    .stock-card:hover {
-      transform: translateY(-2px);
-      border-color: #334155;
-      background: var(--bg-card-hover);
-    }
-
-    .stock-card.signal-card {
-      border-color: rgba(16, 185, 129, 0.45);
-    }
-
-    .card-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .stock-name {
-      font-size: 16px;
-      font-weight: 700;
-      color: #f8fafc;
-    }
-
-    .stock-code {
-      font-size: 12px;
-      color: var(--text-muted);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      margin-left: 4px;
-    }
-
-    .stock-sector {
+      color: #6b7280;
       margin-top: 4px;
-      display: inline-block;
-      font-size: 11px;
-      color: #fcd34d;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid rgba(245, 158, 11, 0.25);
-      padding: 2px 8px;
-      border-radius: 999px;
     }
-
-    .price-box {
-      text-align: right;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      flex-shrink: 0;
-    }
-
-    .price-val {
-      font-size: 16px;
-      font-weight: 700;
-      color: #f8fafc;
-    }
-
-    .change-val {
-      font-size: 12px;
-      font-weight: 600;
-      margin-top: 2px;
-    }
-
-    .up-cn { color: var(--up-cn); }
-    .down-cn { color: var(--down-cn); }
-    .up-us { color: var(--up-us); }
-    .down-us { color: var(--down-us); }
-    .flat { color: var(--text-muted); }
-
-    .info-stack {
+    .controls {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
       gap: 8px;
-      margin-top: 12px;
+      align-items: center;
     }
-
-    .analysis-box {
+    .btn {
+      border: 1px solid #d1d5db;
+      background: #ffffff;
+      color: #374151;
+      padding: 6px 12px;
+      border-radius: 6px;
       font-size: 13px;
-      color: #cbd5e1;
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid rgba(51, 65, 85, 0.55);
-      border-radius: 10px;
-      padding: 10px 12px;
-      line-height: 1.55;
+      cursor: pointer;
     }
-
-    .strategy-box {
-      font-size: 12.5px;
-      color: #bae6fd;
-      background: rgba(14, 116, 144, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 10px;
-      padding: 9px 12px;
-      line-height: 1.5;
+    .btn.active {
+      background: #ea580c;
+      border-color: #ea580c;
+      color: #ffffff;
     }
-
-    .box-tag {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 600;
-      margin-right: 6px;
-      opacity: 0.9;
+    .indices-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
     }
-
-    .metrics-row {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      font-size: 11px;
-      color: var(--text-muted);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      margin-top: 10px;
-    }
-
-    .metric-cell {
-      background: rgba(15, 23, 42, 0.45);
+    .index-pill {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
       border-radius: 8px;
-      padding: 6px 8px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
     }
-
-    .card-footer {
+    .section {
+      margin-bottom: 28px;
+    }
+    .section-title {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border-subtle);
-      font-size: 12px;
-      color: var(--text-muted);
+      margin: 0 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid #ea580c;
+      font-size: 16px;
+      font-weight: 700;
+      color: #111827;
     }
-
-    .status-badge {
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      background: rgba(59, 130, 246, 0.15);
-      color: #93c5fd;
-    }
-
-    .status-badge.buy {
-      background: rgba(16, 185, 129, 0.18);
-      color: #6ee7b7;
-    }
-
-    .ext-link {
-      color: #38bdf8;
-      text-decoration: none;
-      font-weight: 500;
-    }
-
-    .ext-link:hover {
-      text-decoration: underline;
-    }
-
-    .empty-tip {
-      color: var(--text-muted);
+    .group-label {
+      margin: 14px 0 6px;
       font-size: 13px;
-      padding: 16px;
-      background: var(--bg-card);
-      border: 1px dashed var(--border-subtle);
-      border-radius: 12px;
+      font-weight: 600;
+      color: #4b5563;
+    }
+    .table-wrap {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 980px;
+    }
+    th, td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid #f0f2f5;
+      white-space: nowrap;
+    }
+    th {
+      background: #fafafa;
+      color: #6b7280;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    tr.main-row:hover {
+      background: #fff7ed;
+    }
+    .code {
+      color: #9ca3af;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1.5px solid #9ca3af;
+      margin: 0 6px 0 8px;
+      vertical-align: middle;
+    }
+    .name {
+      font-weight: 600;
+      color: #111827;
+    }
+    .price {
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #111827;
+    }
+    .up { color: #ef4444; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .down { color: #10b981; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Consolas, monospace; }
+    .flat { color: #6b7280; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .div-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .div-high {
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .buy-val {
+      color: #10b981;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .num-val {
+      color: #374151;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: #f3f4f6;
+      color: #374151;
+      font-size: 12px;
+    }
+    .status-pill.buy {
+      background: #dcfce7;
+      color: #15803d;
+      font-weight: 600;
+    }
+    .detail-toggle {
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      color: #374151;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .detail-toggle:hover {
+      background: #f3f4f6;
+    }
+    .detail-row {
+      display: none;
+      background: #fcfcfd;
+    }
+    .detail-row.open {
+      display: table-row;
+    }
+    .detail-box {
+      padding: 10px 16px;
+      white-space: normal;
+      line-height: 1.6;
+      color: #374151;
+      font-size: 12.5px;
+    }
+    .detail-box strong {
+      color: #111827;
     }
   </style>
 </head>
 <body>
-  <div class="page-wrap">
-    <header class="top-bar">
+  <div class="container">
+    <div class="header">
       <div>
-        <h1 class="brand-title">🥬 炒股韭菜王 · 中美双市场与公司分析看板</h1>
-        <p id="meta-info" class="brand-sub">正在加载 data.json ...</p>
+        <h1>股票监控 · 大A &amp; 美股</h1>
+        <div id="meta" class="meta">正在加载 data.json ...</div>
       </div>
-      <div class="toolbar-right">
-        <label class="signal-toggle" for="only-buy-signal">
-          <input type="checkbox" id="only-buy-signal" onchange="applyFilters()" />
-          <span>仅看买入信号</span>
-        </label>
-        <div class="filter-group" role="tablist" aria-label="市场切换">
-          <button type="button" id="btn-all" class="filter-btn active" onclick="setMarketFilter('all')">全部市场</button>
-          <button type="button" id="btn-cn" class="filter-btn" onclick="setMarketFilter('cn')">🇨🇳 大A</button>
-          <button type="button" id="btn-us" class="filter-btn" onclick="setMarketFilter('us')">🇺🇸 美股</button>
-        </div>
+      <div class="controls">
+        <button class="btn active" id="tab-all" onclick="setMarket('all')">全部</button>
+        <button class="btn" id="tab-cn" onclick="setMarket('cn')">大A</button>
+        <button class="btn" id="tab-us" onclick="setMarket('us')">美股</button>
+        <button class="btn" onclick="toggleAllDetails()">展开/收起分析</button>
       </div>
-    </header>
+    </div>
 
-    <div id="indices-strip" class="index-strip" style="display: none;"></div>
+    <div id="indices" class="indices-bar" style="display:none;"></div>
 
-    <section id="section-cn" class="market-section">
-      <div class="market-header">
-        <h2 class="market-title cn">🇨🇳 大A 监控与公司分析</h2>
-        <span id="count-cn" class="market-count">0 项</span>
+    <div id="sec-cn" class="section">
+      <div class="section-title">
+        <span>大A</span>
+        <span id="cnt-cn" style="font-size:13px;color:#6b7280;"></span>
       </div>
-      <div id="groups-cn"></div>
-    </section>
+      <div id="body-cn"></div>
+    </div>
 
-    <section id="section-us" class="market-section">
-      <div class="market-header">
-        <h2 class="market-title us">🇺🇸 美股监控与公司分析</h2>
-        <span id="count-us" class="market-count">0 项</span>
+    <div id="sec-us" class="section">
+      <div class="section-title">
+        <span>美股</span>
+        <span id="cnt-us" style="font-size:13px;color:#6b7280;"></span>
       </div>
-      <div id="groups-us"></div>
-    </section>
+      <div id="body-us"></div>
+    </div>
   </div>
 
   <script>
-    const CN_GROUP_ORDER = ['半导体与算力硬件', '玻纤新材料', '跨境 ETF'];
-    const US_GROUP_ORDER = ['科技与云巨头', '核心与科技 ETF', '杠杆 ETF', '必选消费'];
-
-    let rawData = null;
-    let currentMarket = 'all';
+    let allDetailsOpen = false;
 
     function classifyCN(item) {
       if (item.group) return item.group;
@@ -437,31 +266,20 @@
       return '科技与云巨头';
     }
 
-    function isBuySignal(item) {
-      return String(item.status || '').includes('买');
+    function fmtNum(v, digits = 2, signed = false, suffix = '') {
+      if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '--';
+      const n = Number(v);
+      const sign = signed && n > 0 ? '+' : '';
+      return `${sign}${n.toFixed(digits)}${suffix}`;
     }
 
-    function formatChange(chg, isCN) {
-      if (chg === null || chg === undefined || chg === '' || Number.isNaN(Number(chg))) {
-        return { text: '--', cls: 'flat' };
-      }
-      const num = Number(chg);
-      const sign = num > 0 ? '+' : '';
-      let cls = 'flat';
-      if (num > 0) cls = isCN ? 'up-cn' : 'up-us';
-      else if (num < 0) cls = isCN ? 'down-cn' : 'down-us';
-      return { text: `${sign}${num.toFixed(2)}%`, cls };
+    function fmtPrice(v) {
+      if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '--';
+      return Number(v).toString();
     }
 
-    function formatPrice(val) {
-      if (val === null || val === undefined || val === '' || Number.isNaN(Number(val))) {
-        return '--';
-      }
-      return Number(val).toString();
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
+    function esc(s) {
+      return String(s ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -469,163 +287,135 @@
     }
 
     function renderIndices(indices) {
-      const strip = document.getElementById('indices-strip');
-      const allIdx = [
-        ...(indices?.cn || []).map(x => ({ ...x, isCN: true })),
-        ...(indices?.us || []).map(x => ({ ...x, isCN: false }))
-      ];
-
-      if (!allIdx.length) {
-        strip.style.display = 'none';
+      const bar = document.getElementById('indices');
+      const list = [...(indices?.cn || []), ...(indices?.us || [])];
+      if (!list.length) {
+        bar.style.display = 'none';
         return;
       }
-
-      strip.style.display = 'grid';
-      strip.innerHTML = allIdx.map(idx => {
-        const chg = formatChange(idx.change, idx.isCN);
-        const devText = (idx.deviation !== null && idx.deviation !== undefined)
-          ? `MA120偏离 ${Number(idx.deviation) > 0 ? '+' : ''}${Number(idx.deviation).toFixed(2)}%`
-          : '';
+      bar.style.display = 'flex';
+      bar.innerHTML = list.map(idx => {
+        const chg = Number(idx.change);
+        const cls = Number.isNaN(chg) || chg === 0 ? 'flat' : (chg > 0 ? 'up' : 'down');
         return `
-          <div class="index-chip">
-            <div>
-              <div class="index-name">${escapeHtml(idx.name)}</div>
-              ${devText ? `<div class="index-dev">${escapeHtml(devText)}</div>` : ''}
-            </div>
-            <div class="price-box">
-              <div class="price-val" style="font-size:14px;">${escapeHtml(formatPrice(idx.price))}</div>
-              <div class="change-val ${chg.cls}">${escapeHtml(chg.text)}</div>
-            </div>
+          <div class="index-pill">
+            <strong>${esc(idx.name)}</strong>
+            <span class="price">${esc(fmtPrice(idx.price))}</span>
+            <span class="${cls}">${esc(fmtNum(idx.change, 2, true, '%'))}</span>
           </div>
         `;
       }).join('');
     }
 
-    function renderStockCard(item, isCN) {
-      const chg = formatChange(item.change, isCN);
-      const statusText = item.status || '正常';
-      const isBuy = isBuySignal(item);
-      const hasThresholds = [item.buy1, item.ma120, item.sell].some(v => v !== null && v !== undefined);
-
-      return `
-        <article class="stock-card ${isBuy ? 'signal-card' : ''}">
-          <div>
-            <div class="card-top">
-              <div>
-                <div class="stock-name">
-                  ${escapeHtml(item.name)}<span class="stock-code">${escapeHtml(item.code)}</span>
-                </div>
-                <span class="stock-sector">${escapeHtml(item.sector || item.category || '标的监控')}</span>
-              </div>
-              <div class="price-box">
-                <div class="price-val">${escapeHtml(formatPrice(item.price))}</div>
-                <div class="change-val ${chg.cls}">${escapeHtml(chg.text)}</div>
-              </div>
-            </div>
-
-            <div class="info-stack">
-              <div class="analysis-box">
-                <span class="box-tag">📊 基本面：</span>${escapeHtml(item.analysis || '暂无公司基本面分析，可在 data.json 的 analysis 字段中补充。')}
-              </div>
-              ${item.strategy ? `
-                <div class="strategy-box">
-                  <span class="box-tag">🎯 买入策略：</span>${escapeHtml(item.strategy)}
-                </div>
-              ` : ''}
-            </div>
-
-            ${hasThresholds ? `
-              <div class="metrics-row">
-                <div class="metric-cell">买点1: ${escapeHtml(item.buy1 ?? '--')}</div>
-                <div class="metric-cell">MA120: ${escapeHtml(item.ma120 ?? '--')}</div>
-                <div class="metric-cell">卖点: ${escapeHtml(item.sell ?? '--')}</div>
-              </div>
-            ` : ''}
-          </div>
-
-          <div class="card-footer">
-            <span class="status-badge ${isBuy ? 'buy' : ''}">${escapeHtml(statusText)}</span>
-            ${item.url ? `<a class="ext-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">查看行情 ↗</a>` : '<span>--</span>'}
-          </div>
-        </article>
-      `;
-    }
-
-    function renderMarketGroups(containerId, items, classifier, preferredOrder, isCN, onlyBuy) {
-      const container = document.getElementById(containerId);
-      const filtered = (Array.isArray(items) ? items : []).filter(it => !onlyBuy || isBuySignal(it));
-
-      if (!filtered.length) {
-        container.innerHTML = `<div class="empty-tip">${onlyBuy ? '当前市场暂无触发买入信号的标的。' : '当前市场暂无标的数据。'}</div>`;
-        return filtered.length;
+    function renderMarket(containerId, items, isCN) {
+      const box = document.getElementById(containerId);
+      const list = Array.isArray(items) ? items : [];
+      if (!list.length) {
+        box.innerHTML = '<div style="padding:14px;background:#fff;border-radius:8px;color:#6b7280;">暂无数据</div>';
+        return;
       }
 
-      const grouped = {};
-      for (const item of filtered) {
-        const g = classifier(item);
-        if (!grouped[g]) grouped[g] = [];
-        grouped[g].push(item);
-      }
+      const groups = {};
+      list.forEach(item => {
+        const g = isCN ? classifyCN(item) : classifyUS(item);
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(item);
+      });
 
-      const orderedKeys = [
-        ...preferredOrder.filter(k => grouped[k] && grouped[k].length),
-        ...Object.keys(grouped).filter(k => !preferredOrder.includes(k))
-      ];
-
-      container.innerHTML = orderedKeys.map(groupName => `
-        <div class="group-block">
-          <h3 class="group-title">${escapeHtml(groupName)}（${grouped[groupName].length}）</h3>
-          <div class="cards-grid">
-            ${grouped[groupName].map(it => renderStockCard(it, isCN)).join('')}
-          </div>
+      box.innerHTML = Object.entries(groups).map(([gName, rows]) => `
+        <div class="group-label">${esc(gName)}（${rows.length}）</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>代码 / 名称</th>
+                <th>现价</th>
+                <th>涨跌幅</th>
+                <th>股息率</th>
+                <th>偏离度</th>
+                <th>买点1</th>
+                <th>买点2</th>
+                <th>MA120</th>
+                <th>卖点</th>
+                <th>状态</th>
+                <th>分析/策略</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, idx) => {
+                const chgNum = Number(r.change);
+                const chgCls = Number.isNaN(chgNum) || chgNum === 0 ? 'flat' : (chgNum > 0 ? 'up' : 'down');
+                const divText = r.dividend && r.dividend !== '--' ? `${r.dividend}${r.high_div ? ' 🔥' : ''}` : '--';
+                const statusText = r.status || '正常';
+                const isBuy = String(statusText).includes('买');
+                const rowId = `${containerId}-${gName}-${idx}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+                return `
+                  <tr class="main-row">
+                    <td>
+                      <span class="code">${esc(r.code)}</span>
+                      <span class="dot"></span>
+                      <span class="name">${esc(r.name)}</span>
+                    </td>
+                    <td class="price">${esc(fmtPrice(r.price))}</td>
+                    <td class="${chgCls}">${esc(fmtNum(r.change, 2, true, '%'))}</td>
+                    <td><span class="div-badge ${r.high_div ? 'div-high' : ''}">${esc(divText)}</span></td>
+                    <td class="num-val">${esc(fmtNum(r.deviation, 2, true, '%'))}</td>
+                    <td class="buy-val">${esc(fmtPrice(r.buy1))}</td>
+                    <td class="buy-val">${esc(fmtPrice(r.buy2))}</td>
+                    <td class="num-val">${esc(fmtPrice(r.ma120))}</td>
+                    <td class="num-val">${esc(fmtPrice(r.sell))}</td>
+                    <td><span class="status-pill ${isBuy ? 'buy' : ''}">${esc(statusText)}</span></td>
+                    <td><button class="detail-toggle" onclick="toggleRow('${rowId}')">详情</button></td>
+                  </tr>
+                  <tr id="${rowId}" class="detail-row ${allDetailsOpen ? 'open' : ''}">
+                    <td colspan="11">
+                      <div class="detail-box">
+                        <div><strong>赛道：</strong>${esc(r.sector || r.category || '--')}</div>
+                        <div><strong>公司分析：</strong>${esc(r.analysis || '暂无分析说明')}</div>
+                        <div><strong>买入策略：</strong>${esc(r.strategy || '暂无策略说明')}</div>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
         </div>
       `).join('');
-
-      return filtered.length;
     }
 
-    function applyFilters() {
-      if (!rawData) return;
-      const onlyBuy = Boolean(document.getElementById('only-buy-signal')?.checked);
-
-      const showCN = currentMarket === 'all' || currentMarket === 'cn';
-      const showUS = currentMarket === 'all' || currentMarket === 'us';
-      document.getElementById('section-cn').style.display = showCN ? '' : 'none';
-      document.getElementById('section-us').style.display = showUS ? '' : 'none';
-
-      for (const m of ['all', 'cn', 'us']) {
-        const btn = document.getElementById('btn-' + m);
-        if (btn) btn.classList.toggle('active', m === currentMarket);
-      }
-
-      const cnCount = renderMarketGroups('groups-cn', rawData.cn, classifyCN, CN_GROUP_ORDER, true, onlyBuy);
-      const usCount = renderMarketGroups('groups-us', rawData.us, classifyUS, US_GROUP_ORDER, false, onlyBuy);
-      document.getElementById('count-cn').textContent = `${cnCount} 项`;
-      document.getElementById('count-us').textContent = `${usCount} 项`;
+    function toggleRow(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('open');
     }
 
-    function setMarketFilter(mode) {
-      currentMarket = mode;
-      applyFilters();
+    function toggleAllDetails() {
+      allDetailsOpen = !allDetailsOpen;
+      document.querySelectorAll('.detail-row').forEach(tr => {
+        tr.classList.toggle('open', allDetailsOpen);
+      });
+    }
+
+    function setMarket(m) {
+      document.getElementById('sec-cn').style.display = (m === 'all' || m === 'cn') ? '' : 'none';
+      document.getElementById('sec-us').style.display = (m === 'all' || m === 'us') ? '' : 'none';
+      ['all', 'cn', 'us'].forEach(k => {
+        document.getElementById('tab-' + k).classList.toggle('active', k === m);
+      });
     }
 
     fetch('./data.json', { cache: 'no-store' })
-      .then(res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
+      .then(r => r.json())
       .then(data => {
-        rawData = data;
-        const dateStr = data.date || '--';
-        const updatedStr = data.updated_at || '--';
-        document.getElementById('meta-info').textContent = `数据日期：${dateStr} ｜ 更新时间：${updatedStr}`;
+        document.getElementById('meta').textContent = `日期：${data.date || '--'} ｜ 更新：${data.updated_at || '--'}`;
+        document.getElementById('cnt-cn').textContent = `${(data.cn || []).length} 只`;
+        document.getElementById('cnt-us').textContent = `${(data.us || []).length} 只`;
         renderIndices(data.indices);
-        applyFilters();
+        renderMarket('body-cn', data.cn, true);
+        renderMarket('body-us', data.us, false);
       })
       .catch(err => {
-        document.getElementById('meta-info').textContent = `数据加载失败：${err.message}`;
-        document.getElementById('groups-cn').innerHTML = '<div class="empty-tip">无法读取 ./data.json，请检查文件是否存在或格式是否合法。</div>';
-        document.getElementById('groups-us').innerHTML = '';
+        document.getElementById('meta').textContent = '加载 data.json 失败：' + err.message;
       });
   </script>
 </body>
