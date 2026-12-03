@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>股票监控看板 · 大A & 美股</title>
+  <title>股票监控看板 · 大A &amp; 美股</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -13,7 +13,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     }
     .container {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
       padding: 20px 16px 48px;
     }
@@ -106,7 +106,7 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 13px;
-      min-width: 980px;
+      min-width: 1040px;
     }
     th, td {
       padding: 11px 12px;
@@ -140,6 +140,11 @@
     .name {
       font-weight: 600;
       color: #111827;
+      text-decoration: none;
+    }
+    a.name:hover {
+      color: #ea580c;
+      text-decoration: underline;
     }
     .price {
       font-weight: 700;
@@ -147,7 +152,7 @@
       color: #111827;
     }
     .up { color: #ef4444; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-    .down { color: #10b981; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, Consolas, monospace; }
+    .down { color: #10b981; font-weight: 600; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     .flat { color: #6b7280; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
     .div-badge {
       display: inline-flex;
@@ -254,7 +259,7 @@
     function classifyCN(item) {
       if (item.group) return item.group;
       if (item.category === 'qdii') return '跨境 ETF';
-      if (item.code === '600176') return '玻纤新材料';
+      if (item.category === 'glass' || item.code === '600176') return '玻纤新材料';
       return '半导体与算力硬件';
     }
 
@@ -284,6 +289,11 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function safeUrl(u) {
+      const s = String(u || '').trim();
+      return /^https?:\/\//i.test(s) ? s : '';
     }
 
     function renderIndices(indices) {
@@ -337,6 +347,7 @@
                 <th>买点2</th>
                 <th>MA120</th>
                 <th>卖点</th>
+                <th>仓位</th>
                 <th>状态</th>
                 <th>分析/策略</th>
               </tr>
@@ -349,12 +360,16 @@
                 const statusText = r.status || '正常';
                 const isBuy = String(statusText).includes('买');
                 const rowId = `${containerId}-${gName}-${idx}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+                const link = safeUrl(r.url);
+                const nameHtml = link
+                  ? `<a class="name" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`
+                  : `<span class="name">${esc(r.name)}</span>`;
                 return `
                   <tr class="main-row">
                     <td>
                       <span class="code">${esc(r.code)}</span>
                       <span class="dot"></span>
-                      <span class="name">${esc(r.name)}</span>
+                      ${nameHtml}
                     </td>
                     <td class="price">${esc(fmtPrice(r.price))}</td>
                     <td class="${chgCls}">${esc(fmtNum(r.change, 2, true, '%'))}</td>
@@ -364,11 +379,12 @@
                     <td class="buy-val">${esc(fmtPrice(r.buy2))}</td>
                     <td class="num-val">${esc(fmtPrice(r.ma120))}</td>
                     <td class="num-val">${esc(fmtPrice(r.sell))}</td>
+                    <td class="num-val">${esc(fmtNum(r.pos_pct, 1, false, '%'))}</td>
                     <td><span class="status-pill ${isBuy ? 'buy' : ''}">${esc(statusText)}</span></td>
                     <td><button class="detail-toggle" onclick="toggleRow('${rowId}')">详情</button></td>
                   </tr>
                   <tr id="${rowId}" class="detail-row ${allDetailsOpen ? 'open' : ''}">
-                    <td colspan="11">
+                    <td colspan="12">
                       <div class="detail-box">
                         <div><strong>赛道：</strong>${esc(r.sector || r.category || '--')}</div>
                         <div><strong>公司分析：</strong>${esc(r.analysis || '暂无分析说明')}</div>
@@ -405,7 +421,10 @@
     }
 
     fetch('./data.json', { cache: 'no-store' })
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then(data => {
         document.getElementById('meta').textContent = `日期：${data.date || '--'} ｜ 更新：${data.updated_at || '--'}`;
         document.getElementById('cnt-cn').textContent = `${(data.cn || []).length} 只`;
