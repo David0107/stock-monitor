@@ -343,7 +343,7 @@ MARKET_INDICES = {
 def build_logo_url(domain):
     if not domain:
         return ""
-    return f"https://www.google.com/s2/favicons?domain={domain}&sz=128"
+    return f"https://favicon.im/{domain}?larger=true"
 
 
 def load_existing_notes():
