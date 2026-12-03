@@ -343,7 +343,7 @@ MARKET_INDICES = {
 def build_logo_url(domain):
     if not domain:
         return ""
-    return f"https://favicon.im/{domain}?larger=true"
+    return f"https://api.iowen.cn/favicon/{domain}.png"
 
 
 def load_existing_notes():
