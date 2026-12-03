@@ -19,11 +19,9 @@
       --accent-soft: #fff7ed;
       --up: #ef4444;
       --down: #10b981;
-      --buy-bg: #f0fdf4;
       --buy-chip: #dcfce7;
       --buy-border: #86efac;
       --buy-text: #15803d;
-      --sell-bg: #fef2f2;
       --sell-chip: #fee2e2;
       --sell-border: #fca5a5;
       --sell-text: #b91c1c;
@@ -54,7 +52,6 @@
       padding: 20px 18px 60px;
     }
 
-    /* 最上方：今日买入 / 卖出信号面板 */
     .signal-banner {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -157,7 +154,7 @@
       font-size: 12px;
       border: 1px solid transparent;
       cursor: pointer;
-      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
     }
 
     .signal-chip:hover {
@@ -196,7 +193,6 @@
       padding: 4px 0;
     }
 
-    /* 主标题与筛选工具栏 */
     .header {
       display: flex;
       flex-wrap: wrap;
@@ -282,7 +278,6 @@
       box-shadow: 0 2px 8px rgba(234, 88, 12, 0.25);
     }
 
-    /* 大盘指数条 */
     .indices-bar {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -319,7 +314,6 @@
       text-align: right;
     }
 
-    /* 市场区块与分组 */
     .section {
       margin-bottom: 30px;
     }
@@ -557,7 +551,6 @@
 </head>
 <body>
   <div class="container">
-    <!-- 最上方：今日值得买入 / 卖出信号 -->
     <div id="signal-banner" class="signal-banner">
       <div class="signal-banner-top">
         <div class="signal-banner-title">
@@ -588,7 +581,6 @@
       </div>
     </div>
 
-    <!-- 看板标题与筛选控制 -->
     <div class="header">
       <div>
         <h1>股票监控看板 · 大A &amp; 美股</h1>
@@ -603,10 +595,8 @@
       </div>
     </div>
 
-    <!-- 指数行情 -->
     <div id="indices" class="indices-bar" style="display:none;"></div>
 
-    <!-- 大A区域 -->
     <div id="sec-cn" class="section">
       <div class="section-title">
         <span>🇨🇳 大A &amp; 跨境 ETF</span>
@@ -615,7 +605,6 @@
       <div id="body-cn"></div>
     </div>
 
-    <!-- 美股区域 -->
     <div id="sec-us" class="section">
       <div class="section-title">
         <span>🇺🇸 美股</span>
@@ -648,147 +637,4 @@
     function fmtNum(v, digits = 2, signed = false, suffix = '') {
       if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '--';
       const n = Number(v);
-      const sign = signed && n > 0 ? '+' : '';
-      return `${sign}${n.toFixed(digits)}${suffix}`;
-    }
-
-    function fmtPrice(v) {
-      if (v === null || v === undefined || v === '' || Number.isNaN(Number(v))) return '--';
-      return Number(v).toString();
-    }
-
-    function esc(s) {
-      return String(s ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function safeUrl(u) {
-      const s = String(u || '').trim();
-      return /^https?:\/\//i.test(s) ? s : '';
-    }
-
-    function detectSignalType(item) {
-      const status = String(item.status || '').trim();
-      const price = Number(item.price);
-      const buy1 = Number(item.buy1);
-      const buy2 = Number(item.buy2);
-      const sell = Number(item.sell);
-
-      if (status.includes('卖')) return 'sell';
-      if (status.includes('买') || status.includes('补仓')) return 'buy';
-
-      if (!Number.isNaN(price)) {
-        if (!Number.isNaN(sell) && sell > 0 && price >= sell) return 'sell';
-        if ((!Number.isNaN(buy2) && buy2 > 0 && price <= buy2) || (!Number.isNaN(buy1) && buy1 > 0 && price <= buy1)) {
-          return 'buy';
-        }
-      }
-      return null;
-    }
-
-    function buildRowDomId(marketKey, code, idx) {
-      return `row-${marketKey}-${code}-${idx}`.replace(/[^a-zA-Z0-9_-]/g, '_'); }  function focusTickerRow(marketKey, rowId) { if (marketKey === 'cn' && currentMarket === 'us') setMarket('all'); if (marketKey === 'us' && currentMarket === 'cn') setMarket('all');  requestAnimationFrame(() => { const tr = document.getElementById(rowId); if (!tr) return; tr.scrollIntoView({ behavior: 'smooth', block: 'center' }); tr.classList.remove('flash-highlight'); void tr.offsetWidth; tr.classList.add('flash-highlight'); setTimeout(() => tr.classList.remove('flash-highlight'), 1800); }); }  function renderSignalBanner(data) { const buyBox = document.getElementById('buy-signals'); const sellBox = document.getElementById('sell-signals'); const buyCountEl = document.getElementById('buy-count'); const sellCountEl = document.getElementById('sell-count'); const summaryEl = document.getElementById('signal-summary');  const buyItems = []; const sellItems = [];  const collect = (list, marketKey, marketLabel) => { (Array.isArray(list) ? list : []).forEach((item, idx) => { const sig = detectSignalType(item); if (!sig) return; const entry = { ...item, marketKey, marketLabel, rowId: buildRowDomId(marketKey, item.code \vert{}\vert{} 'item', idx), }; if (sig === 'buy') buyItems.push(entry); if (sig === 'sell') sellItems.push(entry); }); };  collect(data.cn, 'cn', '大A'); collect(data.us, 'us', '美股');  buyCountEl.textContent = `${buyItems.length} 只`;
-      sellCountEl.textContent = `${sellItems.length} 只`; summaryEl.textContent = `数据日期：${data.date || '--'} · 共检测到 ${buyItems.length} 个买入信号、${sellItems.length} 个卖出信号`;
-
-      const renderChips = (items, chipClass) => {
-        if (!items.length) {
-          return `<span class="signal-empty">${chipClass === 'buy-chip' ? '当前暂无买入/补仓信号标的' : '当前暂无卖出/止盈信号标的'}</span>`; } return items.map(it => { const priceStr = fmtPrice(it.price); const tagStr = it.status ? ` · ${it.status}` : '';
-          return `
-            <button type="button" class="signal-chip ${chipClass}" onclick="focusTickerRow('${esc(it.marketKey)}', '${esc(it.rowId)}')" title="点击定位到表格中的 ${esc(it.name)}">
-              <span class="mkt-tag">${esc(it.marketLabel)}</span>
-              <strong>${esc(it.name)}</strong>
-              <span>(${esc(it.code)})</span>
-              <span class="price-tag">${esc(priceStr)}${esc(tagStr)}</span>
-            </button>
-          `;
-        }).join('');
-      };
-
-      buyBox.innerHTML = renderChips(buyItems, 'buy-chip');
-      sellBox.innerHTML = renderChips(sellItems, 'sell-chip');
-    }
-
-    function renderIndices(indices) {
-      const bar = document.getElementById('indices');
-      const list = [...(indices?.cn || []), ...(indices?.us || [])];
-      if (!list.length) {
-        bar.style.display = 'none';
-        return;
-      }
-      bar.style.display = 'grid';
-      bar.innerHTML = list.map(idx => {
-        const chg = Number(idx.change);
-        const cls = Number.isNaN(chg) || chg === 0 ? 'flat' : (chg > 0 ? 'up' : 'down');
-        const devStr = idx.deviation !== null && idx.deviation !== undefined && !Number.isNaN(Number(idx.deviation))
-          ? `MA120偏离 ${fmtNum(idx.deviation, 2, true, '%')}`
-          : '';
-        return `
-          <div class="index-pill">
-            <div>
-              <div class="index-name">${esc(idx.name)}</div>${devStr ? `<div class="index-sub">${esc(devStr)}</div>` : ''}
-            </div>
-            <div class="index-right">
-              <div class="price">${esc(fmtPrice(idx.price))}</div>
-              <div class="${cls}">${esc(fmtNum(idx.change, 2, true, '%'))}</div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderPosCell(posPct) {
-      if (posPct === null || posPct === undefined || posPct === '' || Number.isNaN(Number(posPct))) {
-        return '<span class="num-val">--</span>';
-      }
-      const clamped = Math.max(0, Math.min(100, Number(posPct)));
-      return `
-        <span class="pos-wrap">
-          <span>${esc(clamped.toFixed(1))}%</span>
-          <span class="pos-bar"><span class="pos-fill" style="width:${clamped}%"></span></span>
-        </span>
-      `;
-    }
-
-    function matchesQuery(item, q) {
-      if (!q) return true;
-      const hay = `${item.code || ''} ${item.name \vert{}\vert{} ''}${item.sector || ''} ${item.group \vert{}\vert{} ''}${item.category || ''}`.toLowerCase();
-      return hay.includes(q);
-    }
-
-    function renderMarket(containerId, items, isCN, query = '') {
-      const box = document.getElementById(containerId);
-      const marketKey = isCN ? 'cn' : 'us';
-      const sourceList = Array.isArray(items) ? items : [];
-      const filtered = sourceList
-        .map((item, rawIdx) => ({ item, rawIdx }))
-        .filter(({ item }) => matchesQuery(item, query));
-
-      if (!filtered.length) {
-        box.innerHTML = '<div style="padding:16px;background:#fff;border:1px solid var(--border);border-radius:10px;color:#6b7280;font-size:13px;">暂无匹配数据</div>';
-        return filtered.length;
-      }
-
-      const groups = {};
-      filtered.forEach(entry => {
-        const g = isCN ? classifyCN(entry.item) : classifyUS(entry.item);
-        if (!groups[g]) groups[g] = [];
-        groups[g].push(entry);
-      });
-
-      box.innerHTML = Object.entries(groups).map(([gName, entries]) => `
-        <div class="group-label">${esc(gName)}（${entries.length}）</div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>代码 / 名称</th>
-                <th>现价</th>
-                <th>涨跌幅</th>
-                <th>股息率</th>
-                <th>偏离度</th>
-                <th>买点1</th>
-                <th>买点2</th>
-                <th>MA120</th>
+      const sign = signed && n > 0
