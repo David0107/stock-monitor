@@ -31,7 +31,7 @@
       flex-shrink: 0;
       border: 1px solid #e2e8f0;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-      padding: 3px;
+      padding: 4px;
     }
     .logo-box img {
       width: 100%;
@@ -132,55 +132,104 @@
   </div>
 
   <script>
-    // 1. 大A专属多源图标直链（国内 CDN + 官网直连，彻底解决大A公司无图标问题）
-    const CN_DIRECT_LOGOS = {
-      "513100": [
-        "https://www.gtfund.com/favicon.ico",
-        "https://api.iowen.cn/favicon/gtfund.com.png"
+    // 1. 大A + 美股全量官网直连高清 Logo 映射（优先直接从企业/基金官网拉取，不依赖单一第三方聚合）
+    const DIRECT_LOGOS = {
+      // 大A / QDII
+      "513100": ["https://www.gtfund.com/favicon.ico"],
+      "513300": ["https://www.chinaamc.com/favicon.ico"],
+      "600410": ["https://www.teamsun.com.cn/favicon.ico"],
+      "002579": ["https://www.ceepcb.com/favicon.ico"],
+      "600206": ["https://www.grinm.com/favicon.ico"],
+      "600176": ["https://www.jushi.com/favicon.ico"],
+      "600584": ["https://www.cj-elec.com/favicon.ico"],
+      "600183": ["https://www.syst.com.cn/favicon.ico"],
+      "600487": ["https://www.hengtonggroup.com/favicon.ico"],
+      "002436": ["https://www.chinafastprint.com/favicon.ico"],
+      "002156": ["https://www.tfme.com/favicon.ico"],
+
+      // 美股 / ETF（官网直连 + 金融图标库）
+      "NVDA": [
+        "https://www.nvidia.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/NVDA.webp"
       ],
-      "513300": [
-        "https://www.chinaamc.com/favicon.ico",
-        "https://api.iowen.cn/favicon/chinaamc.com.png"
+      "AAPL": [
+        "https://www.apple.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/AAPL.webp"
       ],
-      "600410": [
-        "https://www.teamsun.com.cn/favicon.ico",
-        "https://api.iowen.cn/favicon/teamsun.com.cn.png"
+      "MSFT": [
+        "https://www.microsoft.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/MSFT.webp"
       ],
-      "002579": [
-        "https://www.ceepcb.com/favicon.ico",
-        "https://api.iowen.cn/favicon/ceepcb.com.png"
+      "GOOGL": [
+        "https://www.google.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/GOOG.webp"
       ],
-      "600206": [
-        "https://www.grinm.com/favicon.ico",
-        "https://api.iowen.cn/favicon/grinm.com.png"
+      "AMZN": [
+        "https://www.amazon.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/AMZN.webp"
       ],
-      "600176": [
-        "https://www.jushi.com/favicon.ico",
-        "https://api.iowen.cn/favicon/jushi.com.png"
+      "META": [
+        "https://www.meta.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/META.webp"
       ],
-      "600584": [
-        "https://www.cj-elec.com/favicon.ico",
-        "https://api.iowen.cn/favicon/cj-elec.com.png"
+      "TSLA": [
+        "https://www.tesla.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/TSLA.webp"
       ],
-      "600183": [
-        "https://www.syst.com.cn/favicon.ico",
-        "https://api.iowen.cn/favicon/syst.com.cn.png"
+      "ORCL": [
+        "https://www.oracle.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/ORCL.webp"
       ],
-      "600487": [
-        "https://www.hengtonggroup.com/favicon.ico",
-        "https://api.iowen.cn/favicon/hengtonggroup.com.png"
+      "INTC": [
+        "https://www.intel.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/INTC.webp"
       ],
-      "002436": [
-        "https://www.chinafastprint.com/favicon.ico",
-        "https://api.iowen.cn/favicon/chinafastprint.com.png"
+      "SNDK": [
+        "https://www.sandisk.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/SNDK.webp"
       ],
-      "002156": [
-        "https://www.tfme.com/favicon.ico",
-        "https://api.iowen.cn/favicon/tfme.com.png"
+      "MU": [
+        "https://www.micron.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/MU.webp"
+      ],
+      "SMH": [
+        "https://www.vaneck.com/favicon.ico"
+      ],
+      "QQQM": [
+        "https://www.invesco.com/favicon.ico"
+      ],
+      "VOO": [
+        "https://investor.vanguard.com/favicon.ico",
+        "https://www.vanguard.com/favicon.ico"
+      ],
+      "VGT": [
+        "https://investor.vanguard.com/favicon.ico",
+        "https://www.vanguard.com/favicon.ico"
+      ],
+      "SNXX": [
+        "https://www.tradretfs.com/favicon.ico",
+        "https://www.sandisk.com/favicon.ico"
+      ],
+      "SOXL": [
+        "https://www.direxion.com/favicon.ico"
+      ],
+      "QLD": [
+        "https://www.proshares.com/favicon.ico"
+      ],
+      "TQQQ": [
+        "https://www.proshares.com/favicon.ico"
+      ],
+      "WMT": [
+        "https://www.walmart.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/WMT.webp"
+      ],
+      "KO": [
+        "https://www.coca-cola.com/favicon.ico",
+        "https://companiesmarketcap.com/img/company-logos/64/KO.webp"
       ]
     };
 
-    // 2. 全市场官网域名映射
+    // 2. 全市场官网域名映射（作为二级备用兜底）
     const DOMAIN_MAP = {
       "513100": "gtfund.com",
       "513300": "chinaamc.com",
@@ -236,17 +285,23 @@
       const candidates = [];
       const domain = DOMAIN_MAP[item.code];
 
-      if (CN_DIRECT_LOGOS[item.code]) {
-        candidates.push(...CN_DIRECT_LOGOS[item.code]);
+      // 优先使用大A和美股各自配置的官网高清直链
+      if (DIRECT_LOGOS[item.code]) {
+        candidates.push(...DIRECT_LOGOS[item.code]);
       }
+
+      // 其次多个 Favicon 聚合源兜底
       if (domain) {
         candidates.push(`https://api.iowen.cn/favicon/${domain}.png`);
         candidates.push(`https://favicon.im/${domain}?larger=true`);
         candidates.push(`https://icon.horse/icon/${domain}`);
+        candidates.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`);
       }
+
       if (item.logo && !candidates.includes(item.logo)) {
         candidates.push(item.logo);
       }
+
       return [...new Set(candidates)];
     }
 
@@ -353,13 +408,11 @@
         ...(rawData.us || []).map(item => ({ ...item, _market: "US" }))
       ];
 
-      // 筛选买入机会：状态命中买点/极值/即将到位，或者现价 <= buy1 * 1.03
       const buyList = allStocks.filter(item =>
         ["极值补仓", "买入信号", "即将到位"].includes(item.status) ||
         (item.buy1 > 0 && item.price <= item.buy1 * 1.03)
       );
 
-      // 筛选卖出信号：状态命中卖出信号，或者现价 >= sell * 0.98
       const sellList = allStocks.filter(item =>
         item.status === "卖出信号" ||
         (item.sell > 0 && item.price >= item.sell * 0.98)
