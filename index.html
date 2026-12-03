@@ -55,37 +55,62 @@
 </head>
 <body class="min-h-screen pb-14">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
-    <!-- 顶部标题栏 -->
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-5 border-b border-slate-200">
+    <!-- 顶部标题栏 + 策略模式切换器 -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-200">
       <div>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
           <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 font-bold text-lg">📈</span>
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">专属股票与半导体监控台</h1>
+          <span id="strategy-mode-pill" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+            🐢 当前：中长线左侧分批囤筹（MA120）
+          </span>
         </div>
         <p class="text-xs sm:text-sm text-slate-500 mt-1.5" id="update-time">正在加载最新行情数据...</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
+        <!-- 双策略模式切换按钮 -->
+        <div class="inline-flex rounded-xl bg-slate-200/80 p-1 border border-slate-300/80 shadow-inner">
+          <button
+            data-strategy="long_term"
+            class="strategy-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-sm transition"
+          >
+            🐢 中长线囤筹
+          </button>
+          <button
+            data-strategy="swing"
+            class="strategy-tab px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition"
+          >
+            ⚡ 快进快出波段
+          </button>
+        </div>
+
         <select id="history-select" class="bg-white border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-lg px-3 py-2 shadow-sm focus:outline-none focus:border-indigo-500">
           <option value="latest">最新数据 (data.json)</option>
         </select>
+
         <input
           id="search-input"
           type="text"
           placeholder="搜索代码 / 名称 / 赛道..."
-          class="bg-white border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-lg px-3 py-2 w-48 sm:w-56 shadow-sm focus:outline-none focus:border-indigo-500"
+          class="bg-white border border-slate-300 text-slate-700 text-xs sm:text-sm rounded-lg px-3 py-2 w-44 sm:w-52 shadow-sm focus:outline-none focus:border-indigo-500"
         />
       </div>
     </header>
 
+    <!-- 策略说明提示条 -->
+    <div id="strategy-banner" class="mt-4 px-4 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-900 flex items-center justify-between gap-2">
+      <span id="strategy-desc">🐢 <strong>中长线左侧囤筹模式</strong>：以 MA120 半年线为价值中枢，科技巨头回踩 -6% 启动分批吸筹，半导体回踩 -10%~-12% 分批囤筹，杠杆 ETF 仅作深跌增强。</span>
+    </div>
+
     <!-- 最上方核心看板：当天值得买入和卖出的信息 -->
-    <section id="daily-signals-section" class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-6">
+    <section id="daily-signals-section" class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-5">
       <!-- 今日值得买入 -->
       <div class="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3.5 bg-emerald-50/80 border-b border-emerald-100 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-bold">买</span>
-            <h2 class="text-sm sm:text-base font-bold text-emerald-950">今日值得买入 / 负偏离低吸观察</h2>
+            <h2 id="buy-card-title" class="text-sm sm:text-base font-bold text-emerald-950">今日值得买入 / 负偏离低吸观察</h2>
           </div>
           <span id="buy-count-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">0 只</span>
         </div>
@@ -99,7 +124,7 @@
         <div class="px-5 py-3.5 bg-rose-50/80 border-b border-rose-100 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-rose-600 text-white text-xs font-bold">卖</span>
-            <h2 class="text-sm sm:text-base font-bold text-rose-950">今日建议卖出 / 冲高止盈观察</h2>
+            <h2 id="sell-card-title" class="text-sm sm:text-base font-bold text-rose-950">今日建议卖出 / 冲高止盈观察</h2>
           </div>
           <span id="sell-count-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">0 只</span>
         </div>
@@ -132,9 +157,7 @@
   </div>
 
   <script>
-    // 1. 大A + 美股全量官网直连高清 Logo 映射（优先直接从企业/基金官网拉取，不依赖单一第三方聚合）
     const DIRECT_LOGOS = {
-      // 大A / QDII
       "513100": ["https://www.gtfund.com/favicon.ico"],
       "513300": ["https://www.chinaamc.com/favicon.ico"],
       "600410": ["https://www.teamsun.com.cn/favicon.ico"],
@@ -146,123 +169,41 @@
       "600487": ["https://www.hengtonggroup.com/favicon.ico"],
       "002436": ["https://www.chinafastprint.com/favicon.ico"],
       "002156": ["https://www.tfme.com/favicon.ico"],
-
-      // 美股 / ETF（官网直连 + 金融图标库）
-      "NVDA": [
-        "https://www.nvidia.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/NVDA.webp"
-      ],
-      "AAPL": [
-        "https://www.apple.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/AAPL.webp"
-      ],
-      "MSFT": [
-        "https://www.microsoft.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/MSFT.webp"
-      ],
-      "GOOGL": [
-        "https://www.google.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/GOOG.webp"
-      ],
-      "AMZN": [
-        "https://www.amazon.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/AMZN.webp"
-      ],
-      "META": [
-        "https://www.meta.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/META.webp"
-      ],
-      "TSLA": [
-        "https://www.tesla.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/TSLA.webp"
-      ],
-      "ORCL": [
-        "https://www.oracle.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/ORCL.webp"
-      ],
-      "INTC": [
-        "https://www.intel.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/INTC.webp"
-      ],
-      "SNDK": [
-        "https://www.sandisk.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/SNDK.webp"
-      ],
-      "MU": [
-        "https://www.micron.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/MU.webp"
-      ],
-      "SMH": [
-        "https://www.vaneck.com/favicon.ico"
-      ],
-      "QQQM": [
-        "https://www.invesco.com/favicon.ico"
-      ],
-      "VOO": [
-        "https://investor.vanguard.com/favicon.ico",
-        "https://www.vanguard.com/favicon.ico"
-      ],
-      "VGT": [
-        "https://investor.vanguard.com/favicon.ico",
-        "https://www.vanguard.com/favicon.ico"
-      ],
-      "SNXX": [
-        "https://www.tradretfs.com/favicon.ico",
-        "https://www.sandisk.com/favicon.ico"
-      ],
-      "SOXL": [
-        "https://www.direxion.com/favicon.ico"
-      ],
-      "QLD": [
-        "https://www.proshares.com/favicon.ico"
-      ],
-      "TQQQ": [
-        "https://www.proshares.com/favicon.ico"
-      ],
-      "WMT": [
-        "https://www.walmart.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/WMT.webp"
-      ],
-      "KO": [
-        "https://www.coca-cola.com/favicon.ico",
-        "https://companiesmarketcap.com/img/company-logos/64/KO.webp"
-      ]
+      "NVDA": ["https://www.nvidia.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/NVDA.webp"],
+      "AAPL": ["https://www.apple.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/AAPL.webp"],
+      "MSFT": ["https://www.microsoft.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/MSFT.webp"],
+      "GOOGL": ["https://www.google.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/GOOG.webp"],
+      "AMZN": ["https://www.amazon.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/AMZN.webp"],
+      "META": ["https://www.meta.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/META.webp"],
+      "TSLA": ["https://www.tesla.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/TSLA.webp"],
+      "ORCL": ["https://www.oracle.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/ORCL.webp"],
+      "INTC": ["https://www.intel.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/INTC.webp"],
+      "SNDK": ["https://www.sandisk.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/SNDK.webp"],
+      "MU": ["https://www.micron.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/MU.webp"],
+      "SMH": ["https://www.vaneck.com/favicon.ico"],
+      "QQQM": ["https://www.invesco.com/favicon.ico"],
+      "VOO": ["https://investor.vanguard.com/favicon.ico", "https://www.vanguard.com/favicon.ico"],
+      "VGT": ["https://investor.vanguard.com/favicon.ico", "https://www.vanguard.com/favicon.ico"],
+      "SNXX": ["https://www.tradretfs.com/favicon.ico", "https://www.sandisk.com/favicon.ico"],
+      "SOXL": ["https://www.direxion.com/favicon.ico"],
+      "QLD": ["https://www.proshares.com/favicon.ico"],
+      "TQQQ": ["https://www.proshares.com/favicon.ico"],
+      "WMT": ["https://www.walmart.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/WMT.webp"],
+      "KO": ["https://www.coca-cola.com/favicon.ico", "https://companiesmarketcap.com/img/company-logos/64/KO.webp"]
     };
 
-    // 2. 全市场官网域名映射（作为二级备用兜底）
     const DOMAIN_MAP = {
-      "513100": "gtfund.com",
-      "513300": "chinaamc.com",
-      "600410": "teamsun.com.cn",
-      "002579": "ceepcb.com",
-      "600206": "grinm.com",
-      "600176": "jushi.com",
-      "600584": "cj-elec.com",
-      "600183": "syst.com.cn",
-      "600487": "hengtonggroup.com",
-      "002436": "chinafastprint.com",
-      "002156": "tfme.com",
-      "NVDA": "nvidia.com",
-      "AAPL": "apple.com",
-      "MSFT": "microsoft.com",
-      "GOOGL": "google.com",
-      "AMZN": "amazon.com",
-      "META": "meta.com",
-      "TSLA": "tesla.com",
-      "ORCL": "oracle.com",
-      "INTC": "intel.com",
-      "SNDK": "sandisk.com",
-      "MU": "micron.com",
-      "SMH": "vaneck.com",
-      "QQQM": "invesco.com",
-      "VOO": "vanguard.com",
-      "VGT": "vanguard.com",
-      "SNXX": "tradretfs.com",
-      "SOXL": "direxion.com",
-      "QLD": "proshares.com",
-      "TQQQ": "proshares.com",
-      "WMT": "walmart.com",
-      "KO": "coca-cola.com"
+      "513100": "gtfund.com", "513300": "chinaamc.com", "600410": "teamsun.com.cn",
+      "002579": "ceepcb.com", "600206": "grinm.com", "600176": "jushi.com",
+      "600584": "cj-elec.com", "600183": "syst.com.cn", "600487": "hengtonggroup.com",
+      "002436": "chinafastprint.com", "002156": "tfme.com", "NVDA": "nvidia.com",
+      "AAPL": "apple.com", "MSFT": "microsoft.com", "GOOGL": "google.com",
+      "AMZN": "amazon.com", "META": "meta.com", "TSLA": "tesla.com",
+      "ORCL": "oracle.com", "INTC": "intel.com", "SNDK": "sandisk.com",
+      "MU": "micron.com", "SMH": "vaneck.com", "QQQM": "invesco.com",
+      "VOO": "vanguard.com", "VGT": "vanguard.com", "SNXX": "tradretfs.com",
+      "SOXL": "direxion.com", "QLD": "proshares.com", "TQQQ": "proshares.com",
+      "WMT": "walmart.com", "KO": "coca-cola.com"
     };
 
     const GROUP_ORDER = [
@@ -277,31 +218,79 @@
     ];
 
     let rawData = { cn: [], us: [], indices: { cn: [], us: [] } };
+    let currentStrategy = "long_term"; // "long_term" | "swing"
     let currentMarket = "all";
     let currentStatus = "all";
     let searchKeyword = "";
 
+    // 根据当前选择的策略模式解析单只股票的动态字段（兼容新旧 data.json）
+    function resolveStockStrategy(item, market) {
+      const digits = (market === "CN" && item.price < 10) ? 3 : 2;
+      if (item.strategies && item.strategies[currentStrategy]) {
+        const s = item.strategies[currentStrategy];
+        return {
+          ...item,
+          _market: market,
+          ma_label: s.ma_label || (currentStrategy === "swing" ? "MA20" : "MA120"),
+          ma_val: s.ma_val ?? (currentStrategy === "swing" ? (item.ma20 || item.ma120) : item.ma120),
+          deviation: s.deviation,
+          buy1: s.buy1,
+          buy2: s.buy2,
+          sell: s.sell,
+          status: s.status,
+          strategy: s.strategy || item.strategy
+        };
+      }
+
+      // 兜底：若当前加载的是旧版 data.json（无 strategies 字段），前端即时计算对应阈值
+      const baseMa = currentStrategy === "swing" ? (item.ma20 || item.price) : (item.ma120 || item.price);
+      const dev = baseMa > 0 ? Number(((item.price - baseMa) / baseMa * 100).toFixed(2)) : 0;
+      let b1r = 0.90, b2r = 0.78, sr = 1.25;
+      if (currentStrategy === "swing") {
+        if (item.category === "leveraged_etf") { b1r = 0.90; b2r = 0.82; sr = 1.15; }
+        else if (market === "CN") { b1r = 0.94; b2r = 0.88; sr = 1.10; }
+        else { b1r = 0.95; b2r = 0.90; sr = 1.09; }
+      } else {
+        if (item.category === "leveraged_etf") { b1r = 0.75; b2r = 0.62; sr = 1.18; }
+        else if (["qdii", "etf"].includes(item.category)) { b1r = 0.93; b2r = 0.85; sr = 1.20; }
+        else if (item.category === "mag7") { b1r = 0.94; b2r = 0.84; sr = 1.28; }
+      }
+      const buy1 = Number((baseMa * b1r).toFixed(digits));
+      const buy2 = Number((baseMa * b2r).toFixed(digits));
+      const sell = Number((baseMa * sr).toFixed(digits));
+      let status = "正常";
+      if (item.price <= buy2) status = "极值补仓";
+      else if (item.price <= buy1) status = "买入信号";
+      else if (item.price <= buy1 * 1.025) status = "即将到位";
+      else if (item.price >= sell) status = "卖出信号";
+
+      return {
+        ...item,
+        _market: market,
+        ma_label: currentStrategy === "swing" ? "MA20" : "MA120",
+        ma_val: Number(baseMa.toFixed(digits)),
+        deviation: dev,
+        buy1,
+        buy2,
+        sell,
+        status,
+        strategy: currentStrategy === "swing"
+          ? "短线波段模式：急跌回踩买点1低吸，反弹触及卖点果断落袋。"
+          : item.strategy
+      };
+    }
+
     function getLogoCandidates(item) {
       const candidates = [];
       const domain = DOMAIN_MAP[item.code];
-
-      // 优先使用大A和美股各自配置的官网高清直链
-      if (DIRECT_LOGOS[item.code]) {
-        candidates.push(...DIRECT_LOGOS[item.code]);
-      }
-
-      // 其次多个 Favicon 聚合源兜底
+      if (DIRECT_LOGOS[item.code]) candidates.push(...DIRECT_LOGOS[item.code]);
       if (domain) {
         candidates.push(`https://api.iowen.cn/favicon/${domain}.png`);
         candidates.push(`https://favicon.im/${domain}?larger=true`);
         candidates.push(`https://icon.horse/icon/${domain}`);
         candidates.push(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`);
       }
-
-      if (item.logo && !candidates.includes(item.logo)) {
-        candidates.push(item.logo);
-      }
-
+      if (item.logo && !candidates.includes(item.logo)) candidates.push(item.logo);
       return [...new Set(candidates)];
     }
 
@@ -341,15 +330,11 @@
     function renderLogoHtml(item) {
       const candidates = getLogoCandidates(item);
       const cleanName = item.name.replace(/\(.*?\)/g, "");
-      const shortText = /^[A-Z]+$/.test(item.code)
-        ? item.code.slice(0, 3)
-        : cleanName.slice(0, 2);
+      const shortText = /^[A-Z]+$/.test(item.code) ? item.code.slice(0, 3) : cleanName.slice(0, 2);
       const bgGrad = getFallbackColor(item.code);
-
       if (!candidates.length) {
         return `<div class="logo-fallback bg-gradient-to-br ${bgGrad}">${shortText}</div>`;
       }
-
       const encodedList = JSON.stringify(candidates).replace(/"/g, "&quot;");
       return `
         <div class="logo-box" title="${item.name} (${item.code})">
@@ -396,34 +381,61 @@
       }
     }
 
-    // 渲染顶部：当天值得买入和卖出的汇总卡片（支持极端信号 + 临近观察双层展示）
+    function updateStrategyUI() {
+      const pill = document.getElementById("strategy-mode-pill");
+      const banner = document.getElementById("strategy-banner");
+      const desc = document.getElementById("strategy-desc");
+      const buyTitle = document.getElementById("buy-card-title");
+      const sellTitle = document.getElementById("sell-card-title");
+
+      if (currentStrategy === "swing") {
+        pill.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-300";
+        pill.textContent = "⚡ 当前：波段快进快出（MA20）";
+        banner.className = "mt-4 px-4 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-950 flex items-center justify-between gap-2";
+        desc.innerHTML = `⚡ <strong>波段快进快出模式</strong>：以 <strong>MA20 月线</strong>为短线中枢，急跌回踩月线下方 4%~10% 快速低吸，反弹至月线上方 7%~15% 果断止盈，适合短线差价与杠杆 ETF。`;
+        buyTitle.textContent = "今日快进低吸机会（回踩月线）";
+        sellTitle.textContent = "今日快出止盈警戒（脉冲冲高）";
+      } else {
+        pill.className = "text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200";
+        pill.textContent = "🐢 当前：中长线左侧分批囤筹（MA120）";
+        banner.className = "mt-4 px-4 py-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-indigo-900 flex items-center justify-between gap-2";
+        desc.innerHTML = `🐢 <strong>中长线左侧囤筹模式</strong>：以 <strong>MA120 半年线</strong>为价值中枢，科技巨头回踩 -6% 启动分批吸筹，半导体回踩 -10%~-12% 分批囤筹，杠杆 ETF 仅作深跌增强。`;
+        buyTitle.textContent = "今日值得买入 / 负偏离低吸观察";
+        sellTitle.textContent = "今日建议卖出 / 冲高止盈观察";
+      }
+    }
+
+    function getAllResolvedStocks() {
+      return [
+        ...(rawData.cn || []).map(item => resolveStockStrategy(item, "CN")),
+        ...(rawData.us || []).map(item => resolveStockStrategy(item, "US"))
+      ];
+    }
+
     function renderDailySignals() {
       const buyContainer = document.getElementById("today-buy-list");
       const sellContainer = document.getElementById("today-sell-list");
       const buyBadge = document.getElementById("buy-count-badge");
       const sellBadge = document.getElementById("sell-count-badge");
 
-      const allStocks = [
-        ...(rawData.cn || []).map(item => ({ ...item, _market: "CN" })),
-        ...(rawData.us || []).map(item => ({ ...item, _market: "US" }))
-      ];
+      const allStocks = getAllResolvedStocks();
+      const nearBuyThreshold = currentStrategy === "swing" ? 1.04 : 1.12;
+      const nearSellThreshold = currentStrategy === "swing" ? 0.96 : 0.92;
 
-      // 1. 买入筛选：触发买入状态，或现价已跌破 MA120（负偏离）进入低吸观察区
       const buyList = allStocks
         .filter(item =>
           ["极值补仓", "买入信号", "即将到位"].includes(item.status) ||
-          (item.buy1 > 0 && item.price <= item.buy1 * 1.15) ||
+          (item.buy1 > 0 && item.price <= item.buy1 * nearBuyThreshold) ||
           Number(item.deviation) < 0
         )
-        .sort((a, b) => Number(a.deviation) - Number(b.deviation)); // 偏离度越负（越便宜）排越前
+        .sort((a, b) => Number(a.deviation) - Number(b.deviation));
 
-      // 2. 卖出筛选：触发卖出信号，或现价距离卖点不足 8%（偏离度高企）
       const sellList = allStocks
         .filter(item =>
           item.status === "卖出信号" ||
-          (item.sell > 0 && item.price >= item.sell * 0.92)
+          (item.sell > 0 && item.price >= item.sell * nearSellThreshold)
         )
-        .sort((a, b) => (b.price / b.sell) - (a.price / a.sell)); // 越接近卖点排越前
+        .sort((a, b) => (b.price / b.sell) - (a.price / a.sell));
 
       buyBadge.textContent = `${buyList.length} 只`;
       sellBadge.textContent = `${sellList.length} 只`;
@@ -431,7 +443,7 @@
       if (!buyList.length) {
         buyContainer.innerHTML = `
           <div class="py-6 text-center text-xs sm:text-sm text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
-            今日暂无跌破均线或触发买点的标的，继续耐心等待回踩机会
+            当前策略下暂无触发低吸区间的标的，耐心等待回踩机会
           </div>
         `;
       } else {
@@ -441,7 +453,7 @@
           const isTriggered = ["极值补仓", "买入信号", "即将到位"].includes(item.status);
           const badgeHtml = isTriggered
             ? getStatusBadge(item.status)
-            : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100/80 text-emerald-800">负偏离低吸观察 (${Number(item.deviation).toFixed(1)}%)</span>`;
+            : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100/80 text-emerald-800">负偏离观察 (${Number(item.deviation).toFixed(1)}%)</span>`;
 
           return `
             <div class="p-3 rounded-xl bg-emerald-50/40 hover:bg-emerald-50 border border-emerald-100 transition flex items-start justify-between gap-3">
@@ -469,7 +481,7 @@
       if (!sellList.length) {
         sellContainer.innerHTML = `
           <div class="py-6 text-center text-xs sm:text-sm text-slate-400 bg-slate-50/70 rounded-xl border border-dashed border-slate-200">
-            今日暂无接近或触发卖点警戒的标的，持仓可按计划继续观察
+            当前策略下暂无接近或触发止盈卖点的标的
           </div>
         `;
       } else {
@@ -538,10 +550,10 @@
     function filterItems() {
       let list = [];
       if (currentMarket === "all" || currentMarket === "cn") {
-        list = list.concat((rawData.cn || []).map(item => ({ ...item, _market: "CN" })));
+        list = list.concat((rawData.cn || []).map(item => resolveStockStrategy(item, "CN")));
       }
       if (currentMarket === "all" || currentMarket === "us") {
-        list = list.concat((rawData.us || []).map(item => ({ ...item, _market: "US" })));
+        list = list.concat((rawData.us || []).map(item => resolveStockStrategy(item, "US")));
       }
 
       return list.filter(item => {
@@ -568,6 +580,7 @@
     function renderTables() {
       const container = document.getElementById("groups-container");
       const items = filterItems();
+      const maHeaderLabel = currentStrategy === "swing" ? "MA20(月线)" : "MA120(半年线)";
 
       if (!items.length) {
         container.innerHTML = `
@@ -600,11 +613,11 @@
           <section class="card-surface rounded-2xl overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
               <div class="flex items-center gap-2.5">
-                <span class="w-1.5 h-4 rounded-full bg-indigo-600"></span>
+                <span class="w-1.5 h-4 rounded-full ${currentStrategy === "swing" ? "bg-amber-500" : "bg-indigo-600"}"></span>
                 <h2 class="text-sm sm:text-base font-bold text-slate-900">${groupName}</h2>
                 <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-200/80 text-slate-700 font-medium">${rows.length} 只</span>
               </div>
-              <span class="text-xs text-slate-400 hidden sm:inline">点击行可展开公司分析与买卖策略</span>
+              <span class="text-xs text-slate-400 hidden sm:inline">点击行可展开公司分析与当前模式策略</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -614,7 +627,7 @@
                     <th class="py-3 px-4">公司 / 代码</th>
                     <th class="py-3 px-3 text-right">最新价</th>
                     <th class="py-3 px-3 text-right">涨跌幅</th>
-                    <th class="py-3 px-3 text-right hidden md:table-cell">MA120</th>
+                    <th class="py-3 px-3 text-right hidden md:table-cell">${maHeaderLabel}</th>
                     <th class="py-3 px-3 text-right">偏离度</th>
                     <th class="py-3 px-3 text-right hidden lg:table-cell">买点1 / 买点2</th>
                     <th class="py-3 px-3 text-right hidden lg:table-cell">参考卖点</th>
@@ -645,7 +658,7 @@
                           ${currency}${Number(item.price).toFixed(item.price < 10 && item._market === "CN" ? 3 : 2)}
                         </td>
                         <td class="py-3.5 px-3 text-right font-mono">${formatChange(item.change)}</td>
-                        <td class="py-3.5 px-3 text-right font-mono text-slate-600 hidden md:table-cell">${currency}${item.ma120}</td>
+                        <td class="py-3.5 px-3 text-right font-mono text-slate-600 hidden md:table-cell">${currency}${item.ma_val}</td>
                         <td class="py-3.5 px-3 text-right font-mono">${formatDeviation(item.deviation)}</td>
                         <td class="py-3.5 px-3 text-right font-mono hidden lg:table-cell">
                           <span class="text-emerald-700 font-semibold">${currency}${item.buy1}</span>
@@ -663,10 +676,12 @@
                               <p class="text-slate-700 leading-relaxed">${item.analysis || "暂无详细分析"}</p>
                             </div>
                             <div class="p-4 rounded-xl bg-white border border-slate-200 shadow-sm">
-                              <div class="text-emerald-700 font-bold mb-1.5">🎯 交易与仓位策略</div>
+                              <div class="${currentStrategy === "swing" ? "text-amber-700" : "text-emerald-700"} font-bold mb-1.5">
+                                ${currentStrategy === "swing" ? "⚡ 波段快进快出策略" : "🐢 中长线左侧囤筹策略"}
+                              </div>
                               <p class="text-slate-700 leading-relaxed">${item.strategy || "暂无策略说明"}</p>
                               <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap gap-4 text-xs text-slate-500 font-mono">
-                                <span>MA120: <strong class="text-slate-800">${currency}${item.ma120}</strong></span>
+                                <span>${item.ma_label}: <strong class="text-slate-800">${currency}${item.ma_val}</strong></span>
                                 <span>买点1: <strong class="text-emerald-700">${currency}${item.buy1}</strong></span>
                                 <span>买点2: <strong class="text-teal-700">${currency}${item.buy2}</strong></span>
                                 <span>卖点: <strong class="text-rose-600">${currency}${item.sell}</strong></span>
@@ -683,6 +698,13 @@
           </section>
         `;
       }).join("");
+    }
+
+    function refreshAllViews() {
+      updateStrategyUI();
+      renderDailySignals();
+      renderIndices();
+      renderTables();
     }
 
     async function loadHistoryDates() {
@@ -709,13 +731,25 @@
         rawData = await res.json();
         document.getElementById("update-time").textContent =
           `数据日期：${rawData.date || "--"} · 更新时间：${rawData.updated_at || rawData.update_time || "--"} · 大A ${rawData.cn?.length || 0} 只 / 美股 ${rawData.us?.length || 0} 只`;
-        renderDailySignals();
-        renderIndices();
-        renderTables();
+        refreshAllViews();
       } catch (err) {
         document.getElementById("update-time").textContent = "加载 data.json 失败，请检查文件格式";
       }
     }
+
+    // 绑定双策略切换事件
+    document.querySelectorAll(".strategy-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentStrategy = btn.dataset.strategy;
+        document.querySelectorAll(".strategy-tab").forEach(b => {
+          b.classList.remove("bg-indigo-600", "bg-amber-500", "text-white", "shadow-sm", "font-bold");
+          b.classList.add("text-slate-600", "font-semibold");
+        });
+        btn.classList.remove("text-slate-600", "font-semibold");
+        btn.classList.add(currentStrategy === "swing" ? "bg-amber-500" : "bg-indigo-600", "text-white", "shadow-sm", "font-bold");
+        refreshAllViews();
+      });
+    });
 
     document.querySelectorAll(".market-tab").forEach(btn => {
       btn.addEventListener("click", () => {
