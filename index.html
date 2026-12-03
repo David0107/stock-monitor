@@ -1,427 +1,124 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>炒股韭菜王 | 双市场均值回归监控</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>tailwind.config = { darkMode: 'class' }</script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    .font-mono { font-family: 'JetBrains Mono', monospace; }
-    .glass-card { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); }
-    .dark .glass-card { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); }
-  </style>
-</head>
-<body class="bg-gradient-to-br from-slate-50 via-emerald-50/20 to-slate-100 text-slate-800 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
-
-  <!-- 顶部导航栏 -->
-  <header class="border-b border-slate-200/80 dark:border-slate-800 glass-card sticky top-0 z-20">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center gap-2">
-      <div class="font-extrabold text-base md:text-lg flex items-center gap-2 tracking-tight">
-        <span class="text-2xl">🥬</span>
-        <span class="bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-emerald-400 dark:to-teal-300 bg-clip-text text-transparent">
-          炒股韭菜王
-        </span>
-        <span class="hidden md:inline text-xs font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
-          拒绝追高·均值回归
-        </span>
-      </div>
-
-      <!-- 市场切换 Tab -->
-      <div class="flex bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl text-xs md:text-sm font-bold">
-        <button id="tabCN" onclick="switchMarket('cn')" class="px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 shadow-sm text-emerald-600 dark:text-emerald-400 transition">
-          🇨🇳 大A (半导体+纳指)
-        </button>
-        <button id="tabUS" onclick="switchMarket('us')" class="px-3.5 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
-          🇺🇸 美股 (七姐妹+ETF)
-        </button>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button onclick="toggleCalcModal()" title="补仓摊薄成本计算器" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60 transition">
-          🧮 <span class="hidden sm:inline">补仓试算</span>
-        </button>
-        <button onclick="copySummary()" title="复制今日监控日报" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
-          📋 <span class="hidden sm:inline">复制日报</span>
-        </button>
-        <button id="themeToggle" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">
-          🌙
-        </button>
-      </div>
+<div id="app" class="max-w-6xl mx-auto p-4 space-y-8 text-slate-100 bg-slate-950 min-h-screen">
+  <!-- 顶部市场切换 -->
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+    <div>
+      <h1 class="text-xl font-bold">双市场公司与策略看板</h1>
+      <p id="meta-info" class="text-xs text-slate-400 mt-1"></p>
     </div>
-  </header>
-
-  <main class="max-w-7xl w-full mx-auto px-4 py-8 flex-1">
-    <!-- Hero 标题区 -->
-    <div class="text-center mb-8">
-      <span class="inline-flex items-center gap-1.5 px-3.5 py-1 text-xs font-bold bg-emerald-100/80 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50 rounded-full mb-3">
-        <span>🌱</span> 韭菜自我修养 · MA120 极值偏离监控
-      </span>
-      <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2.5">
-        别人恐慌我贪婪，<span class="text-emerald-600 dark:text-emerald-400">不到买点绝不出手</span>
-      </h1>
-      <p class="text-slate-500 dark:text-slate-400 text-xs md:text-sm max-w-2xl mx-auto">
-        实时追踪大A半导体与跨境纳指 ETF、美股科技七姐妹及核心宽基，用量化纪律克服追涨杀跌。
-      </p>
-
-      <!-- 状态与历史快照选择 -->
-      <div class="mt-5 flex flex-wrap justify-center items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-        <span id="updateTime" class="bg-white dark:bg-slate-900 px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800 shadow-2xs">
-          ⏳ 正在同步最新行情...
-        </span>
-        <div class="flex items-center gap-1.5 bg-white dark:bg-slate-900 px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-slate-800">
-          <span>📅 历史快照:</span>
-          <select id="historySelect" class="bg-transparent font-mono font-semibold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer">
-            <option value="">最新数据</option>
-          </select>
-        </div>
-      </div>
-    </div>
-
-    <!-- 大盘基准温度计 -->
-    <div id="indexBar" class="grid grid-cols-2 gap-3 max-w-2xl mx-auto mb-8"></div>
-
-    <!-- 顶部三栏信号卡片 -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8" id="signalCards"></div>
-
-    <!-- 工具筛选与排序栏 -->
-    <div class="flex flex-wrap justify-between items-center gap-3 mb-4 bg-white/70 dark:bg-slate-900/70 p-3 rounded-2xl border border-slate-200/70 dark:border-slate-800">
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button onclick="setFilter('all')" id="btnFilterAll" class="px-3 py-1.5 rounded-lg font-semibold bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950 transition">
-          全部标的
-        </button>
-        <button onclick="setFilter('active')" id="btnFilterActive" class="px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">
-          🎯 仅看触发/临近
-        </button>
-        <button onclick="toggleSort()" id="btnSort" class="px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">
-          ↕️ 按偏离度排序: 默认
-        </button>
-      </div>
-      <div class="text-xs text-slate-400">
-        💡 点击股票名称查看实时 K 线，点击数值可快速填入补仓试算器
-      </div>
-    </div>
-
-    <!-- 分类明细表格 -->
-    <div id="tablesContainer" class="space-y-8"></div>
-  </main>
-
-  <!-- 补仓成本试算器弹窗 -->
-  <div id="calcModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
-      <div class="flex justify-between items-center mb-4">
-        <h3 class="font-bold text-base flex items-center gap-2">🧮 韭菜补仓摊薄成本试算器</h3>
-        <button onclick="toggleCalcModal()" class="text-slate-400 hover:text-slate-600 text-lg">✕</button>
-      </div>
-      <div class="space-y-3 text-xs">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-slate-500 mb-1">当前持仓成本价</label>
-            <input type="number" id="c_oldPrice" value="30" step="0.01" oninput="calcAvg()" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
-          </div>
-          <div>
-            <label class="block text-slate-500 mb-1">当前持仓股数</label>
-            <input type="number" id="c_oldQty" value="1000" step="100" oninput="calcAvg()" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-slate-500 mb-1">计划补仓价格 (买点1/2)</label>
-            <input type="number" id="c_newPrice" value="24" step="0.01" oninput="calcAvg()" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
-          </div>
-          <div>
-            <label class="block text-slate-500 mb-1">计划补仓股数</label>
-            <input type="number" id="c_newQty" value="1000" step="100" oninput="calcAvg()" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-mono">
-          </div>
-        </div>
-        <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/50 mt-2 space-y-1.5">
-          <div class="flex justify-between">
-            <span class="text-slate-600 dark:text-slate-300">补仓后综合成本价：</span>
-            <span id="c_resAvg" class="font-mono font-bold text-sm text-emerald-600 dark:text-emerald-400">27.00</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-600 dark:text-slate-300">回本所需涨幅：</span>
-            <span id="c_resGain" class="font-mono font-semibold text-slate-700 dark:text-slate-200">+12.50%</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-600 dark:text-slate-300">补仓追加资金：</span>
-            <span id="c_resCash" class="font-mono text-slate-500">24,000.00</span>
-          </div>
-        </div>
-      </div>
+    <div class="flex gap-2">
+      <button onclick="switchMarket('all')" id="btn-all" class="px-3 py-1.5 rounded-lg text-sm bg-blue-600 text-white">全部</button>
+      <button onclick="switchMarket('cn')" id="btn-cn" class="px-3 py-1.5 rounded-lg text-sm bg-slate-800 hover:bg-slate-700">🇨🇳 大A</button>
+      <button onclick="switchMarket('us')" id="btn-us" class="px-3 py-1.5 rounded-lg text-sm bg-slate-800 hover:bg-slate-700">🇺🇸 美股</button>
     </div>
   </div>
 
-  <!-- 页脚 -->
-  <footer class="border-t border-slate-200/80 dark:border-slate-800 py-6 text-center text-xs text-slate-400">
-    <p>🥬 炒股韭菜王量化看板 · 严格分批执行（买点1 / 买点2），数据仅供参考，不构成投资建议。</p>
-  </footer>
+  <!-- 大A 板块 -->
+  <section id="section-cn" class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-semibold text-red-400">🇨🇳 大A 监控与公司分析</h2>
+      <span id="count-cn" class="text-xs text-slate-400"></span>
+    </div>
+    <div id="groups-cn" class="space-y-6"></div>
+  </section>
 
-  <!-- Toast 提示 -->
-  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+  <!-- 美股板块 -->
+  <section id="section-us" class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-semibold text-emerald-400">🇺🇸 美股监控与公司分析</h2>
+      <span id="count-us" class="text-xs text-slate-400"></span>
+    </div>
+    <div id="groups-us" class="space-y-6"></div>
+  </section>
+</div>
 
-  <script>
-    let currentMarket = 'cn';
-    let filterMode = 'all';
-    let sortMode = 'default'; // default | asc (最超跌优先)
-    let globalData = null;
+<script>
+let marketData = null;
 
-    // 暗黑模式
-    const themeBtn = document.getElementById('themeToggle');
-    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      document.documentElement.classList.add('dark');
-      themeBtn.textContent = '☀️';
-    }
-    themeBtn.onclick = () => {
-      const isDark = document.documentElement.classList.toggle('dark');
-      localStorage.theme = isDark ? 'dark' : 'light';
-      themeBtn.textContent = isDark ? '☀️' : '🌙';
-    };
+function classifyCN(item) {
+  if (item.category === 'qdii') return '跨境 ETF';
+  if (item.code === '600176') return '玻纤新材料';
+  return '半导体与算力硬件';
+}
 
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg;
-      t.classList.remove('opacity-0');
-      setTimeout(() => t.classList.add('opacity-0'), 2500);
-    }
+function classifyUS(item) {
+  if (item.category === 'leveraged_etf') return '杠杆 ETF';
+  if (item.category === 'etf') return '核心与科技 ETF';
+  if (['WMT', 'KO'].includes(item.code)) return '必选消费';
+  return '科技与云巨头';
+}
 
-    function toggleCalcModal(prefillNewPrice = null) {
-      const modal = document.getElementById('calcModal');
-      if (prefillNewPrice !== null) {
-        document.getElementById('c_newPrice').value = prefillNewPrice;
-        calcAvg();
-      }
-      modal.classList.toggle('hidden');
-      modal.classList.toggle('flex');
-    }
+function renderCard(item, isCN) {
+  const chg = item.change;
+  const chgText = chg === null || chg === undefined ? '--' : `${chg > 0 ? '+' : ''}${chg}%`;
+  const chgColor = chg === null || chg === undefined
+    ? 'text-slate-400'
+    : isCN
+      ? (chg >= 0 ? 'text-red-400' : 'text-emerald-400')
+      : (chg >= 0 ? 'text-emerald-400' : 'text-rose-400');
 
-    function calcAvg() {
-      const p1 = parseFloat(document.getElementById('c_oldPrice').value) || 0;
-      const q1 = parseFloat(document.getElementById('c_oldQty').value) || 0;
-      const p2 = parseFloat(document.getElementById('c_newPrice').value) || 0;
-      const q2 = parseFloat(document.getElementById('c_newQty').value) || 0;
-      if (q1 + q2 <= 0) return;
-      const avg = (p1 * q1 + p2 * q2) / (q1 + q2);
-      const gain = p2 > 0 ? ((avg - p2) / p2 * 100) : 0;
-      document.getElementById('c_resAvg').textContent = avg.toFixed(3).replace(/\.?0+$/, '');
-      document.getElementById('c_resGain').textContent = (gain >= 0 ? '+' : '') + gain.toFixed(2) + '%';
-      document.getElementById('c_resCash').textContent = (p2 * q2).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function switchMarket(market) {
-      currentMarket = market;
-      const activeClass = "px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 shadow-sm text-emerald-600 dark:text-emerald-400 transition";
-      const inactiveClass = "px-3.5 py-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-700 transition";
-      document.getElementById('tabCN').className = market === 'cn' ? activeClass : inactiveClass;
-      document.getElementById('tabUS').className = market === 'us' ? activeClass : inactiveClass;
-      if (globalData) renderAll();
-    }
-
-    function setFilter(mode) {
-      filterMode = mode;
-      const activeBtn = "px-3 py-1.5 rounded-lg font-semibold bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950 transition";
-      const normalBtn = "px-3 py-1.5 rounded-lg font-semibold bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition";
-      document.getElementById('btnFilterAll').className = mode === 'all' ? activeBtn : normalBtn;
-      document.getElementById('btnFilterActive').className = mode === 'active' ? activeBtn : normalBtn;
-      if (globalData) renderTables(globalData[currentMarket] || []);
-    }
-
-    function toggleSort() {
-      sortMode = sortMode === 'default' ? 'asc' : 'default';
-      document.getElementById('btnSort').textContent = sortMode === 'asc' ? '⬇️ 按偏离度排序: 最超跌优先' : '↕️ 按偏离度排序: 默认';
-      if (globalData) renderTables(globalData[currentMarket] || []);
-    }
-
-    async function loadHistoryDates() {
-      try {
-        const res = await fetch('./history/dates.json?t=' + Date.now());
-        if (!res.ok) return;
-        const dates = await res.json();
-        const select = document.getElementById('historySelect');
-        dates.forEach(d => {
-          const opt = document.createElement('option');
-          opt.value = d;
-          opt.textContent = d;
-          select.appendChild(opt);
-        });
-        select.onchange = (e) => {
-          const val = e.target.value;
-          fetchAndRender(val ? `./history/${val}.json` : `./data.json?t=${Date.now()}`);
-        };
-      } catch (e) {}
-    }
-
-    async function fetchAndRender(url) {
-      try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('Not found');
-        globalData = await res.json();
-        document.getElementById('updateTime').textContent = `✅ 基准日期: ${globalData.date} (更新: ${globalData.updated_at})`;
-        renderAll();
-      } catch (e) {
-        document.getElementById('updateTime').textContent = '❌ 暂无数据，请先在 GitHub Actions 运行更新脚本';
-      }
-    }
-
-    function renderAll() {
-      const stocks = globalData[currentMarket] || [];
-      renderIndices();
-      renderSignals(stocks);
-      renderTables(stocks);
-    }
-
-    function renderIndices() {
-      const list = (globalData.indices && globalData.indices[currentMarket]) || [];
-      const upColor = currentMarket === 'cn' ? 'text-red-500' : 'text-emerald-500';
-      const downColor = currentMarket === 'cn' ? 'text-emerald-500' : 'text-red-500';
-      document.getElementById('indexBar').innerHTML = list.map(idx => `
-        <div class="glass-card px-4 py-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex justify-between items-center text-xs shadow-2xs">
+  return `
+    <div class="rounded-xl border border-slate-800 bg-slate-900/80 p-4 flex flex-col justify-between gap-3">
+      <div>
+        <div class="flex items-start justify-between gap-2">
           <div>
-            <span class="font-bold text-slate-700 dark:text-slate-200">${idx.name}</span>
-            <span class="font-mono ml-1.5 text-slate-500">${idx.price}</span>
+            <div class="font-semibold text-base">${item.name} <span class="text-xs text-slate-400">${item.code}</span></div>
+            <div class="text-xs text-amber-300/90 mt-0.5">${item.sector || item.category || '标的监控'}</div>
           </div>
-          <div class="text-right font-mono">
-            <span class="${idx.change >= 0 ? upColor : downColor} font-bold">${idx.change > 0 ? '+' : ''}${idx.change}%</span>
-            <span class="text-slate-400 ml-1.5">偏离${idx.deviation > 0 ? '+' : ''}${idx.deviation}%</span>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function renderSignals(stocks) {
-      const buyList = stocks.filter(s => s.status === '买入信号' || s.status === '极值补仓');
-      const nearList = stocks.filter(s => s.status === '即将到位');
-      const sellList = stocks.filter(s => s.status === '卖出信号');
-
-      const cardHTML = (title, icon, border, badgeBg, list) => `
-        <div class="glass-card rounded-2xl p-5 shadow-xs border border-slate-200/80 dark:border-slate-800 border-l-4 ${border}">
-          <div class="flex justify-between items-center mb-3">
-            <span class="font-bold text-sm flex items-center gap-1.5">${icon} ${title}</span>
-            <span class="px-2.5 py-0.5 text-xs rounded-full font-mono font-bold ${badgeBg}">${list.length}</span>
-          </div>
-          <div class="space-y-2 text-sm max-h-40 overflow-y-auto pr-1">
-            ${list.length ? list.map(s => `
-              <div class="flex justify-between items-center bg-slate-100/70 dark:bg-slate-800/70 px-3 py-1.5 rounded-xl">
-                <a href="${s.url}" target="_blank" class="font-semibold hover:text-emerald-500 transition truncate">
-                  ${s.name} <span class="text-slate-400 text-xs font-mono">${s.code}</span>
-                </a>
-                <span class="font-mono font-bold text-xs shrink-0 ml-2">${s.price} <span class="text-slate-400">(${s.deviation > 0 ? '+' : ''}${s.deviation}%)</span></span>
-              </div>
-            `).join('') : '<div class="text-slate-400 text-xs py-2">暂无触发标的，管住手耐心等</div>'}
+          <div class="text-right">
+            <div class="font-mono font-semibold">${item.price ?? '--'}</div>
+            <div class="font-mono text-xs ${chgColor}">${chgText}</div>
           </div>
         </div>
-      `;
+        <p class="text-xs text-slate-300 leading-relaxed mt-3">
+          ${item.analysis || '暂无公司基本面分析，可在 data.json 或分析配置中补充。'}
+        </p>
+      </div>
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-2 border-t border-slate-800/80">
+        <span>信号：${item.status || '正常'}</span>
+        ${item.url ? `<a href="${item.url}" target="_blank" class="text-sky-400 hover:underline">行情详情 ↗</a>` : ''}
+      </div>
+    </div>
+  `;
+}
 
-      document.getElementById('signalCards').innerHTML =
-        cardHTML('触发买入 / 极值补仓', '🟢', 'border-l-emerald-500', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300', buyList) +
-        cardHTML('即将到位 (差距 < 3%)', '📉', 'border-l-blue-500', 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300', nearList) +
-        cardHTML('触发卖出 (过热止盈)', '🚨', 'border-l-rose-500', 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300', sellList);
-    }
+function renderGroups(containerId, items, classifier, isCN) {
+  const container = document.getElementById(containerId);
+  const grouped = {};
+  for (const item of items || []) {
+    const groupName = classifier(item);
+    if (!grouped[groupName]) grouped[groupName] = [];
+    grouped[groupName].push(item);
+  }
 
-    function getStatusBadge(status) {
-      const map = {
-        '极值补仓': 'bg-emerald-600 text-white shadow-xs',
-        '买入信号': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-        '即将到位': 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-        '卖出信号': 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
-        '正常': 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-      };
-      return `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${map[status] || map['正常']}">${status}</span>`;
-    }
+  container.innerHTML = Object.entries(grouped).map(([groupName, list]) => `
+    <div class="space-y-2.5">
+      <h3 class="text-sm font-medium text-slate-300 border-l-2 border-sky-500 pl-2.5">${groupName}（${list.length}）</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        ${list.map(it => renderCard(it, isCN)).join('')}
+      </div>
+    </div>
+  `).join('');
+}
 
-    function renderTables(stocks) {
-      let list = [...stocks];
-      if (filterMode === 'active') list = list.filter(s => s.status !== '正常');
-      if (sortMode === 'asc') list.sort((a, b) => a.deviation - b.deviation);
+function switchMarket(mode) {
+  document.getElementById('section-cn').style.display = (mode === 'all' || mode === 'cn') ? '' : 'none';
+  document.getElementById('section-us').style.display = (mode === 'all' || mode === 'us') ? '' : 'none';
+  for (const m of ['all', 'cn', 'us']) {
+    const btn = document.getElementById('btn-' + m);
+    btn.className = m === mode
+      ? 'px-3 py-1.5 rounded-lg text-sm bg-blue-600 text-white'
+      : 'px-3 py-1.5 rounded-lg text-sm bg-slate-800 hover:bg-slate-700';
+  }
+}
 
-      const catConfig = currentMarket === 'cn' ? [
-        { key: 'semi', title: '🔬 大A半导体封装与载板 (买1: -15% | 买2: -25% | 卖: +20%)' },
-        { key: 'qdii', title: '🌏 大A跨境纳指与标普 ETF (买1: -10% | 买2: -18% | 卖: +15%)' }
-      ] : [
-        { key: 'mag7', title: '👑 美股科技七姐妹 & AI巨头 (买1: -18% | 买2: -28% | 卖: +25%)' },
-        { key: 'etf',  title: '🏛️ 美股核心宽基指数 ETF (买1: -10% | 买2: -18% | 卖: +15%)' }
-      ];
-
-      const upColor = currentMarket === 'cn' ? 'text-red-500' : 'text-emerald-500';
-      const downColor = currentMarket === 'cn' ? 'text-emerald-500' : 'text-red-500';
-
-      document.getElementById('tablesContainer').innerHTML = catConfig.map(cat => {
-        const rows = list.filter(s => s.category === cat.key);
-        return `
-          <section>
-            <h2 class="text-sm md:text-base font-extrabold mb-3 flex items-center gap-2 text-slate-800 dark:text-slate-100">${cat.title}</h2>
-            <div class="overflow-x-auto glass-card rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800">
-              <table class="w-full text-sm text-left whitespace-nowrap">
-                <thead class="bg-slate-100/70 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">
-                  <tr>
-                    <th class="p-3.5">代码</th>
-                    <th class="p-3.5">名称</th>
-                    <th class="p-3.5">当前价</th>
-                    <th class="p-3.5">今日涨跌</th>
-                    <th class="p-3.5">股息率</th>
-                    <th class="p-3.5">MA120偏离</th>
-                    <th class="p-3.5">区间位置 (买2 → 卖)</th>
-                    <th class="p-3.5">买点1 / 买点2</th>
-                    <th class="p-3.5">MA120 / 卖点</th>
-                    <th class="p-3.5">状态</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  ${rows.length ? rows.map(s => `
-                    <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/50 transition">
-                      <td class="p-3.5 font-mono text-xs text-slate-400">${s.code}</td>
-                      <td class="p-3.5 font-bold">
-                        <a href="${s.url}" target="_blank" class="hover:text-emerald-500 transition inline-flex items-center gap-1">
-                          ${s.name} <span class="text-[10px] text-slate-400">↗</span>
-                        </a>
-                      </td>
-                      <td onclick="toggleCalcModal(${s.price})" title="点击填入补仓试算器" class="p-3.5 font-bold font-mono cursor-pointer hover:text-emerald-500 underline decoration-dotted underline-offset-4">
-                        ${s.price}
-                      </td>
-                      <td class="p-3.5 font-mono font-semibold ${s.change >= 0 ? upColor : downColor}">
-                        ${s.change > 0 ? '+' : ''}${s.change}%
-                      </td>
-                      <td class="p-3.5 font-mono text-xs text-amber-600 dark:text-amber-400">
-                        ${s.dividend}${s.high_div ? ' 🔥' : ''}
-                      </td>
-                      <td class="p-3.5 font-mono font-extrabold ${s.deviation <= -10 ? 'text-emerald-500' : (s.deviation >= 15 ? 'text-rose-500' : '')}">
-                        ${s.deviation > 0 ? '+' : ''}${s.deviation}%
-                      </td>
-                      <td class="p-3.5 w-36">
-                        <div class="w-full bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full relative flex items-center" title="当前位于买2至卖点区间 ${s.pos_pct}%">
-                          <div class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500" style="width: ${s.pos_pct}%"></div>
-                          <div class="w-3 h-3 rounded-full bg-white border-2 border-slate-800 dark:border-white shadow-sm absolute -ml-1.5" style="left: ${s.pos_pct}%"></div>
-                        </div>
-                      </td>
-                      <td class="p-3.5 font-mono text-xs text-slate-500">
-                        <span class="text-emerald-600 dark:text-emerald-400 font-bold">${s.buy1}</span> / ${s.buy2}
-                      </td>
-                      <td class="p-3.5 font-mono text-xs text-slate-500">
-                        ${s.ma120} / <span class="text-rose-500 font-bold">${s.sell}</span>
-                      </td>
-                      <td class="p-3.5">${getStatusBadge(s.status)}</td>
-                    </tr>
-                  `).join('') : `<tr><td colspan="10" class="p-6 text-center text-slate-400 text-xs">当前筛选条件下暂无标的</td></tr>`}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        `;
-      }).join('');
-    }
-
-    function copySummary() {
-      if (!globalData) return;
-      const all = [...(globalData.cn || []), ...(globalData.us || [])];
-      const lines = [`🥬 炒股韭菜王监控日报 (${globalData.date})`, ...all.map(s => `• ${s.name}(${s.code}): 现价 ${s.price} | 偏离 ${s.deviation > 0 ? '+' : ''}${s.deviation}% | ${s.status}`)];
-      navigator.clipboard.writeText(lines.join('\n')).then(() => showToast('✅ 已复制今日监控日报到剪贴板'));
-    }
-
-    calcAvg();
-    loadHistoryDates();
-    fetchAndRender('./data.json?t=' + Date.now());
-  </script>
-</body>
-</html>
+fetch('./data.json')
+  .then(r => r.json())
+  .then(data => {
+    marketData = data;
+    document.getElementById('meta-info').textContent = `数据日期：${data.date || '--'} ｜ 更新时间：${data.updated_at || '--'}`;
+    document.getElementById('count-cn').textContent = `共 ${(data.cn || []).length} 项`;
+    document.getElementById('count-us').textContent = `共 ${(data.us || []).length} 项`;
+    renderGroups('groups-cn', data.cn, classifyCN, true);
+    renderGroups('groups-us', data.us, classifyUS, false);
+  });
+</script>
