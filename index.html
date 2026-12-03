@@ -16,7 +16,6 @@
       --text-sub: #475569;
       --text-muted: #94a3b8;
       --accent: #ea580c;
-      --accent-hover: #c2410c;
       --accent-soft: #fff7ed;
       --up: #dc2626;
       --down: #059669;
@@ -56,6 +55,47 @@
       max-width: 1380px;
       margin: 0 auto;
       padding: 22px 18px 64px;
+    }
+
+    /* Logo 头像样式 */
+    .logo-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      background: #ffffff;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      color: #1e293b;
+      line-height: 1;
+    }
+
+    .logo-badge.sm {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      font-size: 9px;
+    }
+
+    .logo-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 2px;
+      display: block;
+      background: #ffffff;
+    }
+
+    .ticker-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
 
     /* 1. 最上方：今日值得买入 / 卖出信号面板 */
@@ -171,7 +211,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 11px;
+      padding: 5px 10px;
       border-radius: 9px;
       font-size: 12px;
       border: 1px solid transparent;
@@ -459,16 +499,6 @@
       font-size: 12px;
     }
 
-    .dot {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #cbd5e1;
-      margin: 0 7px 0 8px;
-      vertical-align: middle;
-    }
-
     .name {
       font-weight: 700;
       color: var(--text-main);
@@ -685,6 +715,104 @@
     let currentMarket = 'all';
     let rawData = { cn: [], us: [], indices: { cn: [], us: [] } };
 
+    // 常见公司/机构域名映射（优先读取 item.logo，其次查表匹配）
+    const DOMAIN_MAP = {
+      'NVDA': 'nvidia.com',
+      'AAPL': 'apple.com',
+      'MSFT': 'microsoft.com',
+      'GOOGL': 'abc.xyz',
+      'GOOG': 'abc.xyz',
+      'AMZN': 'amazon.com',
+      'META': 'meta.com',
+      'TSLA': 'tesla.com',
+      'AMD': 'amd.com',
+      'INTC': 'intel.com',
+      'AVGO': 'broadcom.com',
+      'QCOM': 'qualcomm.com',
+      'TSM': 'tsmc.com',
+      'ASML': 'asml.com',
+      'NFLX': 'netflix.com',
+      'PLTR': 'palantir.com',
+      'COIN': 'coinbase.com',
+      'WMT': 'walmart.com',
+      'KO': 'coca-colacompany.com',
+      'PEP': 'pepsico.com',
+      'COST': 'costco.com',
+      'JPM': 'jpmorganchase.com',
+      'BAC': 'bankofamerica.com',
+      'V': 'visa.com',
+      'MA': 'mastercard.com',
+      'UNH': 'unitedhealthgroup.com',
+      'LLY': 'lilly.com',
+      'JNJ': 'jnj.com',
+      'XOM': 'exxonmobil.com',
+      'CVX': 'chevron.com',
+      '600176': 'china-jushi.com'
+    };
+
+    const PALETTE = [
+      ['#e0f2fe', '#0369a1'],
+      ['#fef3c7', '#b45309'],
+      ['#dcfce7', '#15803d'],
+      ['#fae8ff', '#86198f'],
+      ['#ffe4e6', '#be123c'],
+      ['#e2e8f0', '#1e293b']
+    ];
+
+    function pickFallbackStyle(keyStr) {
+      let hash = 0;
+      const s = String(keyStr || 'ETF');
+      for (let i = 0; i < s.length; i++) {
+        hash = ((hash << 5) - hash) + s.charCodeAt(i);
+        hash |= 0;
+      }
+      return PALETTE[Math.abs(hash) % PALETTE.length];
+    }
+
+    function shortBadgeText(item) {
+      const code = String(item.code || '').trim();
+      if (/^[A-Za-z.]{1,5}$/.test(code)) return code.slice(0, 3).toUpperCase();
+      if (item.category === 'qdii' || item.category === 'etf' || item.category === 'leveraged_etf') {
+        return 'ETF';
+      }
+      const name = String(item.name || '').replace(/ETF|联接|指数|股份|集团/g, '').trim();
+      return (name || code || '股').slice(0, 2);
+    }
+
+    function resolveLogoUrl(item) {
+      if (item.logo && /^https?:\/\//i.test(String(item.logo).trim())) {
+        return String(item.logo).trim();
+      }
+      const upperCode = String(item.code || '').toUpperCase().replace(/\.(US|HK|SH|SZ)$/i, '');
+      const domain = DOMAIN_MAP[upperCode] || DOMAIN_MAP[String(item.code || '').trim()];
+      if (domain) {
+        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`;
+      }
+      return '';
+    }
+
+    function renderLogoBadge(item, small = false) {
+      const url = resolveLogoUrl(item);
+      const label = shortBadgeText(item);
+      const [bg, fg] = pickFallbackStyle(item.code || item.name);
+      const sizeClass = small ? 'logo-badge sm' : 'logo-badge';
+
+      if (!url) {
+        return `<span class="${sizeClass}" style="background:${bg};color:${fg};">${esc(label)}</span>`;
+      }
+
+      return `
+        <span class="${sizeClass}" style="background:${bg};color:${fg};">
+          <img
+            src="${esc(url)}"
+            alt="${esc(item.name || item.code || 'logo')}"
+            loading="lazy"
+            onerror="this.parentElement.textContent='${esc(label).replace(/'/g, '')}';"
+          />
+        </span>
+      `;
+    }
+
     function classifyCN(item) {
       if (item.group) return item.group;
       if (item.category === 'qdii') return '跨境 ETF';
@@ -807,6 +935,7 @@
             : (it.status || '');
           return `
             <button type="button" class="signal-chip ${chipClass}" onclick="focusTickerRow('${esc(it.marketKey)}', '${esc(it.rowId)}')" title="点击定位到表格中的 ${esc(it.name)}">
+              ${renderLogoBadge(it, true)}
               <span class="mkt-tag">${esc(it.marketLabel)}</span>
               <strong>${esc(it.name)}</strong>
               <span>(${esc(it.code)})</span>
@@ -896,7 +1025,7 @@
           <table>
             <thead>
               <tr>
-                <th>代码 / 名称</th>
+                <th>标的 / 代码</th>
                 <th>现价</th>
                 <th>涨跌幅</th>
                 <th>股息率</th>
@@ -927,9 +1056,11 @@
                 return `
                   <tr id="${mainRowId}" class="main-row">
                     <td>
-                      <span class="code">${esc(r.code)}</span>
-                      <span class="dot"></span>
-                      ${nameHtml}
+                      <div class="ticker-cell">
+                        ${renderLogoBadge(r, false)}
+                        ${nameHtml}
+                        <span class="code">${esc(r.code)}</span>
+                      </div>
                     </td>
                     <td class="price">${esc(fmtPrice(r.price))}</td>
                     <td class="${chgCls}">${esc(fmtNum(r.change, 2, true, '%'))}</td>
